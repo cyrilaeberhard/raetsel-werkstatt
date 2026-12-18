@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rätsel-Werkstatt</title>
+<style>
+  :root { --ink: #2b2521; --soft: #776b62; --line: #e2d9cf; --paper: #faf6f0; --accent: #b4432f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+  header { padding: 18px 24px 0; }
+  h1 { margin: 0 0 12px; font: 600 26px Georgia, serif; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  nav button { border: 0; background: none; padding: 8px 14px; font: inherit; color: var(--soft); cursor: pointer; border-bottom: 2px solid transparent; }
+  nav button.on { color: var(--ink); border-color: var(--accent); }
+  main { padding: 20px 24px 60px; max-width: 980px; }
+  section { display: none; } section.on { display: block; }
+  .hint { color: var(--soft); margin: 0 0 14px; max-width: 680px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--soft); }
+  input, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; text-transform: uppercase; }
+  textarea { width: 100%; font-family: ui-monospace, monospace; }
+  .normal { text-transform: none; }
+  button.go, button.small { font: inherit; border: 0; border-radius: 6px; background: var(--ink); color: #fff; padding: 8px 16px; cursor: pointer; }
+  button.small { background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .5; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 8px; font: 600 18px Georgia, serif; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--paper); border-radius: 20px; padding: 2px 10px; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .error { color: var(--accent); min-height: 22px; }
+  .grid { display: grid; gap: 5px; margin: 10px 0; }
+  .cell { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 20px Georgia, serif; position: relative; }
+  .cell sup { position: absolute; right: 5px; top: 3px; font: 9px system-ui; }
+  table.paths td { padding: 2px 12px 2px 0; font-family: ui-monospace, monospace; font-size: 13px; }
+  .sudoku { display: grid; grid-template-columns: repeat(9, 34px); border: 2px solid var(--ink); width: max-content; }
+  .sudoku div { height: 34px; display: grid; place-items: center; border: 1px solid var(--line); font-size: 18px; background: #fff; }
+  .sudoku .alt { background: var(--paper); }
+  .stats { color: var(--soft); font-size: 13px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rätsel-Werkstatt</h1>
+  <nav id="tabs"></nav>
+</header>
+<main>
+
+<section id="wort">
+  <p class="hint">Vorschläge für Wortraten. Schlechte Zeilen löschen, Rest kopieren und im Admin unter Wortraten › «Liste eintragen» einfügen (jede Zeile ein Tag).</p>
+  <div class="row">
+    <label>Anzahl <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
+    <label>Mindest-Häufigkeit <input id="wort-zipf" type="number" value="3.8" step="0.1" style="width:80px"></label>
+    <button class="go" onclick="wortHolen()">Vorschläge</button>
+  </div>
+  <label>Schon benutzte Wörter (kommen nicht nochmal)<textarea id="wort-ohne" rows="2"></textarea></label>
+  <p class="error" id="wort-error"></p>
+  <div id="wort-out"></div>
+</section>
+
+<section id="rad">
+  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für Vorschläge. Bei «Vielleicht» ein Wort anklicken, um es zu den Lösungen zu nehmen.</p>
+  <div class="row">
+    <label>Mitte <input id="rad-mitte" maxlength="1" style="width:60px"></label>
+    <label>Aussen <input id="rad-aussen" maxlength="6" style="width:110px"></label>
+    <span style="padding-bottom:8px;color:var(--soft)">oder</span>
+    <label>Wort <input id="rad-wort" style="width:150px"></label>
+    <label>Mindest-Häufigkeit <input id="rad-zipf" type="number" value="3.0" step="0.1" style="width:80px"></label>
+    <button class="go" onclick="radHolen()">Los</button>
+  </div>
+  <p class="error" id="rad-error"></p>
+  <div id="rad-out"></div>
+</section>
+
+<section id="faden">
+  <p class="hint">Zuerst den roten Faden, dann die Themenwörter, mit Leerschlag getrennt. Alle Buchstaben zusammen: 24, 30, 36, 42 oder 48. Im Admin die Reihen wählen, die Wörter in derselben Reihenfolge eintippen und jeden Buchstaben in der Reihenfolge der kleinen Zahlen anklicken.</p>
+  <div class="row">
+    <label style="flex:1">Wörter <input id="faden-woerter" placeholder="WINTERSACHEN STIEFEL MÜTZE MANTEL SOCKEN" oninput="fadenZaehlen()"></label>
+    <button class="go" id="faden-go" onclick="fadenHolen()">Feld bauen</button>
+  </div>
+  <p class="stats" id="faden-count"></p>
+  <p class="error" id="faden-error"></p>
+  <div id="faden-out"></div>
+</section>
+
+<section id="sudoku">
+  <p class="hint">Sudoku mit genau einer Lösung. Weniger Vorgaben = schwerer (unter etwa 24 dauert es lange). Im Admin die Ziffern ins Gitter tippen.</p>
+  <div class="row">
+    <label>Vorgaben <input id="sudoku-vorgaben" type="number" value="28" min="17" max="60" style="width:80px"></label>
+    <button class="go" onclick="sudokuHolen()">Neues Sudoku</button>
+  </div>
+  <p class="error" id="sudoku-error"></p>
+  <div id="sudoku-out"></div>
+</section>
+
+<section id="gruppen">
+  <p class="hint">Dein Pool: eine Gruppe pro Zeile, «Name: Wort, Wort, Wort, Wort», gern mehr als vier Wörter. Daraus werden Rätsel mit je vier Gruppen, keine Gruppe doppelt. Der Pool bleibt im Browser gespeichert.</p>
+  <textarea id="gruppen-text" class="normal" rows="10" placeholder="Schachfiguren: Turm, Läufer, Springer, Dame, König&#10;Vor «schuh»: Hand, Turn, Schnee, Roll, Haus" oninput="localStorage.gruppen = this.value"></textarea>
+  <div class="row" style="margin-top:10px"><button class="go" onclick="gruppenHolen()">Rätsel zusammenstellen</button></div>
+  <p class="error" id="gruppen-error"></p>
+  <div id="gruppen-out"></div>
+</section>
+
+<section id="sperre">
+  <p class="hint">Wörter, die nie mehr vorgeschlagen werden (Wortraten und Buchstabenrad), eines pro Zeile. WORT* sperrt alles, was so anfängt. Diese Liste gilt nur in diesem Browser. Dauerhaft für alle: in sperrliste.txt eintragen und <code>python3 export.py</code> laufen lassen.</p>
+  <textarea id="sperre-text" rows="12" oninput="sperreSpeichern()"></textarea>
+  <p class="stats" id="sperre-info"></p>
+</section>
+
+</main>
+<script type="module">
+import * as w from "./werkstatt.js"
+
+const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", gruppen: "Vierergruppen", sperre: "Sperrliste" }
+const COLORS = ["#f2b8a2", "#b9d7c4", "#c8c2e6", "#f3d98b", "#a9cfe0", "#e8b9cf", "#d6c7a8", "#bfe0a9", "#f0c6a0", "#b3c7e6", "#e3d0f0", "#cde3d8", "#f5c9c0", "#d9e3a6", "#c6dce8", "#ead2b6"]
+const $ = (id) => document.getElementById(id)
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
+const later = () => new Promise((resolve) => setTimeout(resolve, 20)) // let «Sucht …» show before heavy work
+
+function tab(name) {
+  for (const k in TABS) {
+    $(k).classList.toggle("on", k === name)
+    $("tab-" + k).classList.toggle("on", k === name)
+  }
+  history.replaceState(null, "", "#" + name)
+}
+$("tabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button id="tab-${k}" onclick="tab('${k}')">${v}</button>`).join("")
+$("gruppen-text").value = localStorage.gruppen || ""
+$("sperre-text").value = localStorage.sperre || ""
+
+/** Runs `work`, shows its error message under the form instead of throwing. */
+async function run(name, work) {
+  $(name + "-error").textContent = ""
+  try {
+    await later()
+    return work()
+  } catch (error) {
+    $(name + "-error").textContent = error.message
+    return null
+  }
+}
+
+function copyButton(textareaId) {
+  return `<button class="small" onclick="navigator.clipboard.writeText(document.getElementById('${textareaId}').value.trim()); this.textContent='Kopiert'">Kopieren</button>`
+}
+
+function sperreSpeichern() {
+  localStorage.sperre = $("sperre-text").value
+  const list = $("sperre-text").value.split("\n").map((x) => x.trim()).filter(Boolean)
+  w.setBlocked(list)
+  $("sperre-info").textContent = `${list.length} Einträge, gilt sofort.`
+}
+sperreSpeichern()
+
+async function wortHolen() {
+  const words = await run("wort", () => w.wortVorschlaege(Number($("wort-anzahl").value) || 30, Number($("wort-zipf").value), $("wort-ohne").value.split(/\s+/).filter(Boolean)))
+  if (!words) return
+  $("wort-out").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${words.length} Wörter</h3>${copyButton("wort-liste")}</div>
+    <textarea id="wort-liste" rows="${Math.min(words.length, 20)}">${words.join("\n")}</textarea></div>`
+}
+
+function radCard(r, i) {
+  return `<div class="card">
+    ${r.from ? `<p class="stats">aus ${esc(r.from)}</p>` : ""}
+    <div class="split"><div>
+      <p>Mitte: <b>${esc(r.center)}</b> · Aussen: <b>${esc(r.outer)}</b></p>
+      <p class="stats">Alle sieben Buchstaben: ${esc(r.full.join(", ") || "keins")}</p>
+      <div class="row" style="justify-content:space-between;margin:0 0 6px"><span class="stats" id="rad-n-${i}">${r.words.length} Lösungen</span>${copyButton("rad-liste-" + i)}</div>
+      <textarea id="rad-liste-${i}" rows="14" oninput="radZaehlen(${i})">${r.words.join("\n")}</textarea>
+    </div><div>
+      <p class="stats">Vielleicht (${r.maybe.length}), anklicken = dazunehmen</p>
+      <div class="chips">${r.maybe.map((m) => `<span class="chip" onclick="radDazu(${i}, '${esc(m)}', this)">${esc(m)}</span>`).join("")}</div>
+    </div></div></div>`
+}
+function radZaehlen(i) { $("rad-n-" + i).textContent = $("rad-liste-" + i).value.split("\n").filter((x) => x.trim()).length + " Lösungen" }
+function radDazu(i, word, chip) {
+  const list = $("rad-liste-" + i)
+  list.value = [...list.value.split("\n").filter((x) => x.trim()), word].sort((a, b) => a.localeCompare(b, "de")).join("\n")
+  chip.remove()
+  radZaehlen(i)
+}
+async function radHolen(mitte, aussen) {
+  const minZipf = Number($("rad-zipf").value)
+  const m = mitte ?? $("rad-mitte").value, a = aussen ?? $("rad-aussen").value, word = mitte ? "" : $("rad-wort").value
+  $("rad-out").innerHTML = '<p class="stats">Sucht …</p>'
+  const data = await run("rad", () =>
+    m.trim() || a.trim() ? { wheels: [w.rad(m, a, minZipf)] } : word.trim() ? { centers: w.mitten(word, minZipf) } : { wheels: w.radVorschlaege(3, minZipf) })
+  if (!data) return ($("rad-out").innerHTML = "")
+  $("rad-out").innerHTML = data.centers
+    ? `<div class="card"><h3>Welche Mitte?</h3>${data.centers.map((c) =>
+        `<p><button class="small" onclick="radHolen('${c.center}', '${c.outer}')">Mitte ${esc(c.center)}</button> ${c.count} Lösungen</p>`).join("")}</div>`
+    : data.wheels.map(radCard).join("")
+}
+
+function fadenZaehlen() {
+  const n = w.upper($("faden-woerter").value).replace(/[^A-ZÄÖÜ]/g, "").length
+  $("faden-count").textContent = n ? `${n} Buchstaben` + (n % 6 || n < 24 || n > 48 ? " (braucht 24, 30, 36, 42 oder 48)" : ` = ${n / 6} Reihen`) : ""
+}
+async function fadenHolen() {
+  $("faden-go").disabled = true
+  $("faden-out").innerHTML = '<p class="stats">Sucht ein Feld, bis zu 15 Sekunden …</p>'
+  const data = await run("faden", () => {
+    const [thread, ...others] = w.upper($("faden-woerter").value).split(/\s+/).filter(Boolean)
+    if (!thread) throw new Error("Bitte Wörter eingeben, zuerst den roten Faden.")
+    const why = w.problem(thread, others)
+    if (why) throw new Error(why)
+    const board = w.roterFaden(thread, others, 15)
+    if (!board) throw new Error("Kein Feld gefunden, in dem jedes Wort nur einmal passt. Andere Wörter oder nochmal versuchen.")
+    return board
+  })
+  $("faden-go").disabled = false
+  if (!data) return ($("faden-out").innerHTML = "")
+  const cols = w.COLS
+  const size = data.words.reduce((s, x) => s + x.cells.length, 0)
+  const cells = Array(size)
+  data.words.forEach((x, i) => x.cells.forEach((c, step) => (cells[c] = { letter: x.word[step], step: step + 1, color: COLORS[i % COLORS.length] })))
+  const at = (c) => `${Math.floor(c / cols) + 1}/${(c % cols) + 1}`
+  $("faden-out").innerHTML = `<div class="card">
+    <p>Reihen: <b>${size / cols}</b> · <button class="small" onclick="fadenHolen()">Anderes Feld</button></p>
+    <div class="grid" style="grid-template-columns:repeat(${cols},44px)">${cells.map((c) => `<div class="cell" style="background:${c.color}">${esc(c.letter)}<sup>${c.step}</sup></div>`).join("")}</div>
+    <table class="paths">${data.words.map((x, i) => `<tr><td><span class="chip" style="background:${COLORS[i % COLORS.length]}">${esc(x.word)}</span></td><td>${x.cells.map(at).join("  ")}</td></tr>`).join("")}</table>
+    <p class="stats">Reihe/Spalte, beide ab 1. Das erste Wort ist der rote Faden.</p></div>`
+}
+
+async function sudokuHolen() {
+  $("sudoku-out").innerHTML = '<p class="stats">Rechnet …</p>'
+  const givens = await run("sudoku", () => w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))))
+  if (!givens) return ($("sudoku-out").innerHTML = "")
+  $("sudoku-out").innerHTML = `<div class="card"><p>${givens.filter(Boolean).length} Vorgaben</p><div class="sudoku">${givens.map((g, i) =>
+    `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
+}
+
+async function gruppenHolen() {
+  const data = await run("gruppen", () => w.zusammenstellen($("gruppen-text").value))
+  if (!data) return
+  $("gruppen-out").innerHTML = (data.puzzles.length ? "" : '<p class="stats">Zu wenig Gruppen für ein Rätsel (es braucht vier, die sich nicht in die Quere kommen).</p>') +
+    data.puzzles.map((groups, n) => `<div class="card"><h3>Rätsel ${n + 1}</h3>${groups.map((g) =>
+      `<p><b>${esc(g.name)}</b><br>${g.words.map(esc).join(", ")}</p>`).join("")}</div>`).join("") +
+    (data.rest.length ? `<p class="stats">Übrig: ${data.rest.map(esc).join(", ")}</p>` : "")
+}
+
+Object.assign(window, { tab, wortHolen, radHolen, radZaehlen, radDazu, fadenZaehlen, fadenHolen, sudokuHolen, gruppenHolen, sperreSpeichern })
+tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
+</script>
+</body>
+</html>

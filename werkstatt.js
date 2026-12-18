@@ -1,0 +1,289 @@
+// All puzzle logic, used by index.html and test.mjs. Word data comes from daten.js (export.py).
+import { FUENF, LANG } from "./daten.js"
+
+export const COLS = 6
+export const upper = (text) => text.trim().toLocaleUpperCase("de-CH").replace(/ß|ẞ/g, "SS")
+
+const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"
+const bit = (c) => 1 << ABC.indexOf(c)
+const maskOf = (word) => [...word].reduce((mask, c) => mask | bit(c), 0)
+const isWord = (word) => [...word].every((c) => ABC.includes(c))
+const parse = (text) => text.split(" ").map((entry) => {
+  const [w, z] = entry.split(":")
+  return { w, z: Number(z) / 10, m: maskOf(w) }
+})
+const LANGE = parse(LANG)
+const FUENFER = parse(FUENF)
+const byGerman = (a, b) => a.localeCompare(b, "de")
+
+export function shuffle(list) {
+  const copy = [...list]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
+
+// Words blocked in this browser, on top of sperrliste.txt (already left out of daten.js).
+let extraBlocked = []
+export const setBlocked = (list) => { extraBlocked = list.map(upper).filter(Boolean) }
+export const gesperrt = (word) => extraBlocked.some((b) => (b.endsWith("*") ? word.startsWith(b.slice(0, -1)) : word === b))
+
+// ---------- Wortraten ----------
+
+export function wortVorschlaege(anzahl = 30, minZipf = 3.8, ohne = []) {
+  const used = new Set(ohne.map(upper))
+  const pool = FUENFER.filter((e) => e.z >= minZipf && !used.has(e.w) && !gesperrt(e.w)).map((e) => e.w)
+  return shuffle(pool).slice(0, anzahl)
+}
+
+// ---------- Buchstabenrad ----------
+
+const fitting = (center, letters) => {
+  const c = bit(center)
+  return LANGE.filter((e) => e.m & c && !(e.m & ~letters) && !gesperrt(e.w))
+}
+
+/** Solutions (common enough), rarer «maybe» words and the words using all seven letters. */
+export function rad(center, outer, minZipf = 3.0) {
+  center = upper(center)
+  outer = upper(outer)
+  if (center.length !== 1 || outer.length !== 6 || new Set(center + outer).size !== 7 || !isWord(center + outer)) {
+    throw new Error("Es braucht 1 Buchstaben in der Mitte und 6 verschiedene aussen.")
+  }
+  const letters = maskOf(center + outer)
+  const all = fitting(center, letters)
+  const words = all.filter((e) => e.z >= minZipf).map((e) => e.w).sort(byGerman)
+  return {
+    center,
+    outer,
+    words,
+    maybe: all.filter((e) => e.z < minZipf).map((e) => e.w).sort(byGerman),
+    full: words.filter((w) => maskOf(w) === letters),
+  }
+}
+
+const anzahl = (center, letters, minZipf) => fitting(center, letters).filter((e) => e.z >= minZipf).length
+
+/** For a word with seven different letters: how many solutions each center gives. */
+export function mitten(word, minZipf = 3.0) {
+  const letters = [...new Set(upper(word))].join("")
+  if (letters.length !== 7 || !isWord(letters)) throw new Error(`${upper(word)} hat ${letters.length} verschiedene Buchstaben, es braucht 7.`)
+  return [...letters].map((c) => ({ center: c, outer: letters.replace(c, ""), count: anzahl(c, maskOf(letters), minZipf) }))
+}
+
+/** Letters of a common word with exactly seven different ones, a center giving 15 to 60 words. */
+export function radVorschlaege(n = 3, minZipf = 3.0) {
+  const seeds = shuffle(LANGE.filter((e) => e.z >= 3.5 && new Set(e.w).size === 7 && !gesperrt(e.w)))
+  const found = []
+  for (const seed of seeds) {
+    const letters = [...new Set(seed.w)].join("")
+    const centers = [...letters].filter((c) => {
+      const count = anzahl(c, seed.m, minZipf)
+      return count >= 15 && count <= 60
+    })
+    if (centers.length) {
+      const center = pick(centers)
+      found.push({ from: seed.w, ...rad(center, letters.replace(center, ""), minZipf) })
+    }
+    if (found.length === n) break
+  }
+  return found
+}
+
+// ---------- Sudoku ----------
+
+const PEERS = Array.from({ length: 81 }, (_, i) =>
+  Array.from({ length: 81 }, (_, j) => j).filter((j) => j !== i && (Math.floor(j / 9) === Math.floor(i / 9) || j % 9 === i % 9 ||
+    (Math.floor(j / 27) === Math.floor(i / 27) && Math.floor((j % 9) / 3) === Math.floor((i % 9) / 3)))))
+
+/** Count solutions up to `limit`; fills `grid` (0 = empty) with the first one found. */
+export function solve(grid, limit, random = false) {
+  let best = -1
+  let options = []
+  for (let i = 0; i < 81; i++) {
+    if (grid[i]) continue
+    const used = new Set(PEERS[i].map((j) => grid[j]))
+    const free = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !used.has(d))
+    if (best < 0 || free.length < options.length) [best, options] = [i, free]
+  }
+  if (best < 0) return 1
+  let total = 0
+  for (const d of random ? shuffle(options) : options) {
+    grid[best] = d
+    total += solve(grid, limit - total, random)
+    if (total >= limit) return total
+  }
+  grid[best] = 0
+  return total
+}
+
+/** A Sudoku with exactly one solution and about `target` givens. "" = empty. */
+export function sudoku(target = 28) {
+  const full = Array(81).fill(0)
+  solve(full, 1, true)
+  let givens = [...full]
+  for (const i of shuffle([...Array(81).keys()])) {
+    if (givens.filter(Boolean).length <= target) break
+    const trial = givens.map((d, j) => (j === i ? 0 : d))
+    if (solve([...trial], 2) === 1) givens = trial
+  }
+  return givens.map((d) => (d ? String(d) : ""))
+}
+
+// ---------- Roter Faden ----------
+
+export const touches = (a, b) => a !== b && Math.abs((a % COLS) - (b % COLS)) <= 1 && Math.abs(Math.floor(a / COLS) - Math.floor(b / COLS)) <= 1
+const neighbours = (size) => Array.from({ length: size }, (_, a) => [...Array(size).keys()].filter((b) => touches(a, b)))
+
+/** Random simple paths of `length` cells from `start` through free cells. */
+function* paths(start, length, free, nb) {
+  const path = [start]
+  function* walk() {
+    if (path.length === length) {
+      yield [...path]
+      return
+    }
+    for (const n of shuffle(nb[path.at(-1)].filter((n) => free.has(n) && !path.includes(n)))) {
+      path.push(n)
+      yield* walk()
+      path.pop()
+    }
+  }
+  yield* walk()
+}
+function* take(gen, n) {
+  for (const item of gen) {
+    if (n-- <= 0) return
+    yield item
+  }
+}
+
+/** Every patch of free cells must be a sum of some remaining word lengths. */
+function fillable(free, lengths, nb) {
+  let sums = new Set([0])
+  for (const n of lengths) sums = new Set([...sums, ...[...sums].map((s) => s + n)])
+  const left = new Set(free)
+  for (const first of free) {
+    if (!left.has(first)) continue
+    left.delete(first)
+    const stack = [first]
+    let size = 0
+    while (stack.length) {
+      const cell = stack.pop()
+      size++
+      for (const n of nb[cell]) if (left.has(n)) { left.delete(n); stack.push(n) }
+    }
+    if (!sums.has(size)) return false
+  }
+  return true
+}
+
+/** Like countPlacements in the blog: different cell sets that spell the word, up to 2. */
+export function countPlacements(letters, word, nb = neighbours(letters.length)) {
+  const found = new Set()
+  const walk = (path) => {
+    if (found.size > 1) return
+    if (path.length === word.length) {
+      found.add([...path].sort((a, b) => a - b).join(","))
+      return
+    }
+    const cells = path.length ? nb[path.at(-1)] : letters.keys()
+    for (const cell of cells) if (letters[cell] === word[path.length] && !path.includes(cell)) walk([...path, cell])
+  }
+  walk([])
+  return found.size
+}
+
+/** Cover all free cells with the words; the lowest free cell is an end of some word.
+ *  A word that fits twice still fits twice once more letters are in, so that prunes early. */
+function fill(free, words, nb, deadline, letters, placed) {
+  if (!words.length) return {}
+  if (Date.now() > deadline) return null
+  const start = Math.min(...free)
+  for (const word of shuffle([...new Set(words)])) {
+    const rest = [...words]
+    rest.splice(rest.indexOf(word), 1)
+    for (const path of take(paths(start, word.length, free, nb), 12)) {
+      const left = new Set([...free].filter((c) => !path.includes(c)))
+      if (!fillable(left, rest.map((w) => w.length), nb)) continue
+      for (const cells of shuffle([path, [...path].reverse()])) {
+        cells.forEach((cell, i) => (letters[cell] = word[i]))
+        if ([...placed, word].every((w) => countPlacements(letters, w, nb) === 1)) {
+          const done = fill(left, rest, nb, deadline, letters, [...placed, word])
+          if (done) return { [word]: cells, ...done }
+        }
+        cells.forEach((cell) => (letters[cell] = ""))
+      }
+    }
+  }
+  return null
+}
+
+/** Why these words cannot make a field, or null. */
+export function problem(thread, others) {
+  const words = [thread, ...others]
+  const size = words.join("").length
+  if (size % COLS || size / COLS < 4 || size / COLS > 8) return `${size} Buchstaben, es braucht 24, 30, 36, 42 oder 48.`
+  if (words.length > 16 || new Set(words).size !== words.length) return "Höchstens 16 Wörter, keines doppelt."
+  if (words.some((w) => w.length < 3 || !isWord(w))) return "Nur Buchstaben, Wörter ab drei Buchstaben."
+  return null
+}
+
+/** Lays out the words; the thread (first word) runs edge to edge, each word fits only one way. */
+export function roterFaden(thread, others, seconds = 15) {
+  const size = thread.length + others.join("").length
+  const rows = size / COLS
+  const nb = neighbours(size)
+  const all = new Set(nb.keys())
+  const deadline = Date.now() + seconds * 1000
+  while (Date.now() < deadline) {
+    const across = Math.random() < 0.5
+    const start = across ? Math.floor(Math.random() * rows) * COLS : Math.floor(Math.random() * COLS)
+    for (const path of take(paths(start, thread.length, all, nb), 50)) {
+      const spanned = new Set(path.map((c) => (across ? c % COLS : Math.floor(c / COLS))))
+      if (!spanned.has(0) || !spanned.has(across ? COLS - 1 : rows - 1)) continue
+      const free = new Set([...all].filter((c) => !path.includes(c)))
+      if (!fillable(free, others.map((w) => w.length), nb)) continue
+      const letters = Array(size).fill("")
+      path.forEach((cell, i) => (letters[cell] = thread[i]))
+      if (countPlacements(letters, thread, nb) > 1) continue
+      const placed = fill(free, others, nb, Math.min(deadline, Date.now() + 3000), letters, [thread])
+      if (placed) return { words: [{ word: thread, cells: path }, ...others.map((w) => ({ word: w, cells: placed[w] }))] }
+    }
+  }
+  return null
+}
+
+// ---------- Vierergruppen ----------
+
+export function lesen(text) {
+  return text.split("\n").filter((line) => line.trim() && !line.trim().startsWith("#")).map((line) => {
+    const at = line.indexOf(":")
+    const name = line.slice(0, at).trim()
+    const words = [...new Set(line.slice(at + 1).split(",").map(upper).filter(Boolean))]
+    if (at < 0 || words.length < 4 || !name || name.length > 80) throw new Error(`Zeile braucht «Name: vier oder mehr Wörter»: ${line}`)
+    return { name, words }
+  })
+}
+
+/** Puzzles of four groups each (no group twice, no word twice in a puzzle), and the names left over. */
+export function zusammenstellen(text) {
+  let pool = shuffle(lesen(text))
+  const puzzles = []
+  while (pool.length >= 4) {
+    const groups = []
+    for (const group of pool) {
+      const taken = new Set(groups.flatMap((g) => g.words))
+      const free = group.words.filter((w) => !taken.has(w))
+      if (free.length >= 4) groups.push({ name: group.name, words: shuffle(free).slice(0, 4) })
+      if (groups.length === 4) break
+    }
+    if (groups.length < 4) break
+    pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
+    puzzles.push(groups)
+  }
+  return { puzzles, rest: pool.map((g) => g.name) }
+}

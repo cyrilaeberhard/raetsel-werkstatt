@@ -1,15 +1,25 @@
 # Rätsel-Werkstatt
 
 Helfer zum Bauen der Rätsel für Tills Blog (Wortraten, Buchstabenrad, Roter Faden, Vierergruppen, Sudoku).
-Die Skripte schreiben nichts in den Blog: Ergebnisse ansehen, auswählen, im Admin von Hand eintragen.
+Nichts geht direkt in den Blog: Ergebnisse ansehen, auswählen, im Admin von Hand eintragen.
 
-    pip install wordfreq
-    python3 app.py            # Weboberfläche auf http://127.0.0.1:8765
+## Webseite
 
-Alles geht auch im Terminal, `python3 <skript>.py -h` zeigt die Optionen:
-`wort.py`, `buchstabenrad.py`, `roter_faden.py`, `vierergruppen.py`, `sudoku.py`.
+https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohne Server).
 
-- `sperrliste.txt`: Wörter, die nie vorgeschlagen werden (`WORT*` sperrt alles, was so anfängt).
-- `woerter.txt`, `woerter5.txt`: Kopien der Wortlisten aus dem Blog (`src/lib/spiele/woerter*.ts`,
-  github.com/enz/german-wordlist, CC0-1.0). Ändern sich die Listen im Blog, hier neu kopieren.
-- `python3 test_raetsel.py`: Selbsttest.
+- `index.html`, `werkstatt.js`: die Seite und die ganze Logik.
+- `daten.js`: Wörter mit Häufigkeit, erzeugt von `export.py` (nicht von Hand ändern).
+- Sperrliste auf der Seite gilt nur im eigenen Browser. Dauerhaft: in `sperrliste.txt` eintragen, dann
+  `pip install wordfreq && python3 export.py`, committen, pushen.
+- Lokal ansehen: `python3 -m http.server` im Ordner, dann http://127.0.0.1:8000
+- Selbsttest: `node test.mjs`
+
+## Python-Version (nur Mac)
+
+`python3 app.py` startet die ältere Server-Version auf http://127.0.0.1:8765 (`oberflaeche.html`).
+Alle Skripte gehen auch im Terminal, `python3 <skript>.py -h` zeigt die Optionen.
+
+## Daten
+
+`woerter.txt`, `woerter5.txt`: Kopien der Wortlisten aus dem Blog (github.com/enz/german-wordlist, CC0-1.0).
+Häufigkeiten aus wordfreq (github.com/rspeer/wordfreq).

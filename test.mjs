@@ -1,0 +1,40 @@
+// Self-check: node test.mjs
+import assert from "node:assert/strict"
+import * as w from "./werkstatt.js"
+
+const givens = w.sudoku(28)
+assert.equal(w.solve(givens.map(Number), 2), 1, "Sudoku braucht genau eine Lösung")
+
+const board = w.roterFaden("WINTERSACHEN", ["STIEFEL", "MÜTZE", "MANTEL", "SOCKEN"], 30)
+assert.ok(board, "kein Feld gefunden")
+const cells = board.words.flatMap((x) => x.cells)
+assert.deepEqual([...cells].sort((a, b) => a - b), [...Array(36).keys()], "jedes Feld genau einmal")
+const letters = Array(36).fill("")
+for (const { word, cells: path } of board.words) {
+  path.forEach((c, i) => (letters[c] = word[i]))
+  assert.ok(path.every((c, i) => i === 0 || w.touches(path[i - 1], c)), word)
+}
+const cols = board.words[0].cells.map((c) => c % 6), rows = board.words[0].cells.map((c) => Math.floor(c / 6))
+assert.ok((cols.includes(0) && cols.includes(5)) || (rows.includes(0) && rows.includes(5)), "Faden von Rand zu Rand")
+for (const { word } of board.words) assert.equal(w.countPlacements(letters, word), 1, `${word} passt zweimal`)
+assert.ok(w.problem("ZU", ["KURZ"]))
+
+const r = w.rad("C", "FISHER")
+assert.ok(r.words.includes("FISCH") && r.full.includes("FISCHER") && !r.words.includes("ESCH"))
+assert.throws(() => w.rad("C", "FISH"))
+assert.equal(w.mitten("VULKANE").length, 7)
+assert.ok(w.radVorschlaege(1)[0].words.length >= 15)
+
+const vorschlaege = w.wortVorschlaege(30)
+assert.equal(vorschlaege.length, 30)
+assert.ok(vorschlaege.every((x) => x.length === 5))
+w.setBlocked(["STERN", "HAUS*"])
+assert.ok(w.gesperrt("STERN") && w.gesperrt("HAUSE") && !w.gesperrt("MAUS"))
+w.setBlocked([])
+
+const pool = "A: Turm, Läufer, Springer, Dame\nB: Hand, Turn, Schnee, Roll\nC: Rot, Blau, Grün, Gelb\nD: Jass, Poker, Skat, Bridge\nE: Eins, Zwei, Drei, Vier"
+const { puzzles, rest } = w.zusammenstellen(pool)
+assert.equal(puzzles.length, 1)
+assert.equal(rest.length, 1)
+assert.throws(() => w.lesen("X: a, b"))
+console.log("ok")
