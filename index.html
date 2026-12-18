@@ -81,6 +81,7 @@
     <label style="flex:1">Wörter <input id="faden-woerter" placeholder="WINTERSACHEN STIEFEL MÜTZE MANTEL SOCKEN" oninput="fadenZaehlen()"></label>
     <button class="go" id="faden-go" onclick="fadenHolen()">Feld bauen</button>
   </div>
+  <div class="row"><label style="flex:1">Darf nicht vorkommen <input id="faden-nicht" placeholder="ETUI LEHRE"></label></div>
   <p class="stats" id="faden-count"></p>
   <p class="error" id="faden-error"></p>
   <div id="faden-out"></div>
@@ -207,7 +208,7 @@ async function fadenHolen() {
     if (!thread) throw new Error("Bitte Wörter eingeben, zuerst den roten Faden.")
     const why = w.problem(thread, others)
     if (why) throw new Error(why)
-    const board = w.roterFaden(thread, others, 15)
+    const board = w.roterFaden(thread, others, 15, w.upper($("faden-nicht").value).split(/\s+/).filter(Boolean))
     if (!board) throw new Error("Kein Feld gefunden, in dem jedes Wort nur einmal passt. Andere Wörter oder nochmal versuchen.")
     return board
   })
@@ -222,7 +223,8 @@ async function fadenHolen() {
     <p>Reihen: <b>${size / cols}</b> · <button class="small" onclick="fadenHolen()">Anderes Feld</button></p>
     <div class="grid" style="grid-template-columns:repeat(${cols},44px)">${cells.map((c) => `<div class="cell" style="background:${c.color}">${esc(c.letter)}<sup>${c.step}</sup></div>`).join("")}</div>
     <table class="paths">${data.words.map((x, i) => `<tr><td><span class="chip" style="background:${COLORS[i % COLORS.length]}">${esc(x.word)}</span></td><td>${x.cells.map(at).join("  ")}</td></tr>`).join("")}</table>
-    <p class="stats">Reihe/Spalte, beide ab 1. Das erste Wort ist der rote Faden.</p></div>`
+    <p class="stats">Reihe/Spalte, beide ab 1. Das erste Wort ist der rote Faden.</p>
+    <p class="stats">Auch im Feld: ${data.auch.map(esc).join(" ") || "nichts"}. Passt eines zum Thema, oben bei «Darf nicht vorkommen» eintragen und neu bauen.</p></div>`
 }
 
 async function sudokuHolen() {

@@ -48,7 +48,7 @@ def faden_api(body: dict):
     thread, *others = words
     if why := roter_faden.problem(thread, others):
         raise ValueError(why)
-    result = roter_faden.board(thread, others, random.Random(), zahl(body.get("sekunden"), 20, 1, 120))
+    result = roter_faden.board(thread, others, random.Random(), zahl(body.get("sekunden"), 20, 1, 120), tuple(gemeinsam.upper(w) for w in str(body.get("nicht", "")).split()))
     if result is None:
         raise ValueError("Kein Feld gefunden, in dem jedes Wort nur einmal passt. Andere Wörter oder länger suchen.")
     return {"cols": roter_faden.COLS, **result}

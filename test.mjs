@@ -19,6 +19,13 @@ assert.ok((cols.includes(0) && cols.includes(5)) || (rows.includes(0) && rows.in
 for (const { word } of board.words) assert.equal(w.countPlacements(letters, word), 1, `${word} passt zweimal`)
 assert.ok(w.problem("ZU", ["KURZ"]))
 
+const ohne = w.roterFaden("MARKER", ["PROBE", "KREIDE", "BUCH", "STIFT", "LEHRER", "HEFT"], 30, ["ETUI", "RUTE", "LEHRE"])
+assert.ok(ohne, "kein Feld ohne verbotene Wörter")
+const feld = Array(36).fill("")
+for (const { word, cells: path } of ohne.words) path.forEach((c, i) => (feld[c] = word[i]))
+assert.ok(!w.countPlacements(feld, "ETUI") && !w.countPlacements(feld, "RUTE"))
+assert.ok(ohne.auch.length && ohne.auch.every((x) => w.countPlacements(feld, x)) && !ohne.auch.includes("ETUI"))
+
 const r = w.rad("C", "FISHER")
 assert.ok(r.words.includes("FISCH") && r.full.includes("FISCHER") && !r.words.includes("ESCH"))
 assert.throws(() => w.rad("C", "FISH"))

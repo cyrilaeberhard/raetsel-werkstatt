@@ -13,7 +13,7 @@ import sys
 import time
 from itertools import islice
 
-from gemeinsam import upper
+from gemeinsam import gaengig, upper, woerter
 
 COLS = 6
 
@@ -110,7 +110,20 @@ def count_placements(letters: list[str], word: str, nb) -> int:
     return len(found)
 
 
-def board(thread: str, others: list[str], rng, seconds: float) -> dict | None:
+def auch_drin(letters: list[str], nb, words: list[str]) -> list[str]:
+    """Common words that can be laid too, so you can spot ones that fit the theme."""
+    pairs = {letters[a] + letters[b] for a in range(len(letters)) for b in nb[a]}
+    found = [
+        w for w in woerter("woerter")
+        if not any(w in own for own in words) and all(w[i : i + 2] in pairs for i in range(len(w) - 1))
+        and count_placements(letters, w, nb)
+    ]
+    return gaengig(found, 3.0)
+
+
+def board(thread: str, others: list[str], rng, seconds: float, verboten: tuple[str, ...] = ()) -> dict | None:
+    """`verboten`: words that must not be layable. Parts of your own words are ignored, they always are."""
+    verboten = [v for v in verboten if not any(v in w for w in [thread, *others])]
     size = len(thread) + sum(map(len, others))
     rows = size // COLS
     nb = neighbours(size)
@@ -129,8 +142,9 @@ def board(thread: str, others: list[str], rng, seconds: float) -> dict | None:
             if count_placements(letters, thread, nb) > 1:
                 continue
             placed = fill(set(range(size)) - set(path), others, nb, rng, min(deadline, time.monotonic() + 3), letters, [thread])
-            if placed is not None:
-                return {"words": [{"word": thread, "cells": path}] + [{"word": w, "cells": placed[w]} for w in others]}
+            if placed is not None and not any(count_placements(letters, v, nb) for v in verboten):
+                words = [{"word": thread, "cells": path}] + [{"word": w, "cells": placed[w]} for w in others]
+                return {"words": words, "auch": auch_drin(letters, nb, [thread, *others])}
     return None
 
 
@@ -160,13 +174,15 @@ def zeigen(words: list[dict]) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("woerter", nargs="+", help="erst der rote Faden, dann die Themenwörter")
+    parser.add_argument("--nicht", nargs="*", default=[], help="Wörter, die sich nicht legen lassen dürfen")
     parser.add_argument("--sekunden", type=float, default=30, help="Suchzeit (Standard 30)")
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()
     thread, *others = (upper(w) for w in args.woerter)
     if why := problem(thread, others):
         sys.exit(why)
-    result = board(thread, others, random.Random(args.seed), args.sekunden)
+    result = board(thread, others, random.Random(args.seed), args.sekunden, tuple(map(upper, args.nicht)))
     if result is None:
         sys.exit("Kein Feld gefunden, in dem jedes Wort nur einmal passt. Andere Wörter oder mehr --sekunden.")
     print(zeigen(result["words"]))
+    print("\nAuch im Feld:", " ".join(result["auch"]) or "nichts")

@@ -232,8 +232,19 @@ export function problem(thread, others) {
   return null
 }
 
-/** Lays out the words; the thread (first word) runs edge to edge, each word fits only one way. */
-export function roterFaden(thread, others, seconds = 15) {
+/** Common words that can be laid too, so you can spot ones that fit the theme. */
+function aufDemFeld(letters, nb, own) {
+  const pairs = new Set(letters.flatMap((l, a) => nb[a].map((b) => l + letters[b])))
+  return LANGE.filter(({ w, z }) => z >= 3 && !gesperrt(w) && !own.some((o) => o.includes(w))
+    && [...w].slice(1).every((c, i) => pairs.has(w[i] + c)) && countPlacements(letters, w, nb))
+    .map(({ w }) => w).sort(byGerman)
+}
+
+/** Lays out the words; the thread (first word) runs edge to edge, each word fits only one way.
+ *  `verboten`: words that must not be layable; parts of your own words are ignored, they always are. */
+export function roterFaden(thread, others, seconds = 15, verboten = []) {
+  const own = [thread, ...others]
+  const tabu = verboten.filter((v) => !own.some((o) => o.includes(v)))
   const size = thread.length + others.join("").length
   const rows = size / COLS
   const nb = neighbours(size)
@@ -251,7 +262,10 @@ export function roterFaden(thread, others, seconds = 15) {
       path.forEach((cell, i) => (letters[cell] = thread[i]))
       if (countPlacements(letters, thread, nb) > 1) continue
       const placed = fill(free, others, nb, Math.min(deadline, Date.now() + 3000), letters, [thread])
-      if (placed) return { words: [{ word: thread, cells: path }, ...others.map((w) => ({ word: w, cells: placed[w] }))] }
+      if (placed && !tabu.some((v) => countPlacements(letters, v, nb))) {
+        const words = [{ word: thread, cells: path }, ...others.map((w) => ({ word: w, cells: placed[w] }))]
+        return { words, auch: aufDemFeld(letters, nb, own) }
+      }
     }
   }
   return null
