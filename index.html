@@ -63,7 +63,7 @@
 </section>
 
 <section id="rad">
-  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für Vorschläge. Bei «Vielleicht» ein Wort anklicken, um es zu den Lösungen zu nehmen.</p>
+  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für Vorschläge. Ein Wort anklicken schiebt es zwischen Lösungen und Bonuswörtern.</p>
   <div class="row">
     <label>Mitte <input id="rad-mitte" maxlength="1" style="width:60px"></label>
     <label>Aussen <input id="rad-aussen" maxlength="6" style="width:110px"></label>
@@ -171,21 +171,30 @@ function radCard(r, i) {
       <p>Mitte: <b>${esc(r.center)}</b> · Aussen: <b>${esc(r.outer)}</b></p>
       <p class="stats">Alle sieben Buchstaben: ${esc(r.full.join(", ") || "keins")}</p>
       <div class="row" style="justify-content:space-between;margin:0 0 6px"><span class="stats" id="rad-n-${i}">${r.words.length} Lösungen</span>${copyButton("rad-liste-" + i)}</div>
+      <p class="stats">Anklicken = zu den Bonuswörtern</p>
+      <div class="chips" id="rad-chips-liste-${i}">${radChips(i, "liste", r.words)}</div>
       <textarea id="rad-liste-${i}" rows="14" oninput="radZaehlen(${i})">${r.words.join("\n")}</textarea>
     </div><div>
-      <p class="stats">Vielleicht (${r.maybe.length}), anklicken = dazunehmen</p>
-      <div class="chips">${r.maybe.map((m) => `<span class="chip" onclick="radDazu(${i}, '${esc(m)}', this)">${esc(m)}</span>`).join("")}</div>
-      <div class="row" style="justify-content:space-between;margin:8px 0 6px"><span class="stats">Bonuswörter für den Blog</span>${copyButton("rad-bonus-" + i)}</div>
-      <textarea id="rad-bonus-${i}" rows="6">${r.maybe.join("\n")}</textarea>
+      <div class="row" style="justify-content:space-between;margin:0 0 6px"><span class="stats" id="rad-b-${i}">${r.maybe.length} Bonuswörter</span>${copyButton("rad-bonus-" + i)}</div>
+      <p class="stats">Anklicken = zu den Lösungen</p>
+      <div class="chips" id="rad-chips-bonus-${i}">${radChips(i, "bonus", r.maybe)}</div>
+      <textarea id="rad-bonus-${i}" rows="14" oninput="radZaehlen(${i})">${r.maybe.join("\n")}</textarea>
     </div></div></div>`
 }
-function radZaehlen(i) { $("rad-n-" + i).textContent = $("rad-liste-" + i).value.split("\n").filter((x) => x.trim()).length + " Lösungen" }
-function radDazu(i, word, chip) {
-  const list = $("rad-liste-" + i)
-  list.value = [...list.value.split("\n").filter((x) => x.trim()), word].sort((a, b) => a.localeCompare(b, "de")).join("\n")
-  chip.remove()
-  const bonus = $("rad-bonus-" + i)
-  bonus.value = bonus.value.split("\n").filter((x) => x !== word).join("\n")
+const radWoerter = (i, seite) => $(`rad-${seite}-${i}`).value.split("\n").map((x) => x.trim()).filter(Boolean)
+function radChips(i, seite, woerter) {
+  return woerter.map((x) => `<span class="chip" onclick="radSchieben(${i}, '${seite}', this.textContent)">${esc(x)}</span>`).join("")
+}
+function radZaehlen(i) {
+  $("rad-n-" + i).textContent = radWoerter(i, "liste").length + " Lösungen"
+  $("rad-b-" + i).textContent = radWoerter(i, "bonus").length + " Bonuswörter"
+  for (const seite of ["liste", "bonus"]) $(`rad-chips-${seite}-${i}`).innerHTML = radChips(i, seite, radWoerter(i, seite))
+}
+/** Moves a word from one list to the other. */
+function radSchieben(i, von, word) {
+  const nach = von === "liste" ? "bonus" : "liste"
+  $(`rad-${von}-${i}`).value = radWoerter(i, von).filter((x) => x !== word).join("\n")
+  $(`rad-${nach}-${i}`).value = [...radWoerter(i, nach), word].sort((a, b) => a.localeCompare(b, "de")).join("\n")
   radZaehlen(i)
 }
 async function radHolen(mitte, aussen) {
@@ -256,7 +265,7 @@ async function gruppenHolen() {
     (data.rest.length ? `<p class="stats">Übrig: ${data.rest.map(esc).join(", ")}</p>` : "")
 }
 
-Object.assign(window, { tab, wortHolen, radHolen, radZaehlen, radDazu, fadenZaehlen, fadenHolen, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
+Object.assign(window, { tab, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
 tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
 </script>
 </body>
