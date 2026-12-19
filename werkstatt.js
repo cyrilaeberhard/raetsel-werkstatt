@@ -14,6 +14,7 @@ const parse = (text) => text.split(" ").map((entry) => {
 })
 const LANGE = parse(LANG)
 const FUENFER = parse(FUENF)
+const ZIPF = new Map(LANGE.map((e) => [e.w, e.z]))
 const byGerman = (a, b) => a.localeCompare(b, "de")
 
 export function shuffle(list) {
@@ -240,11 +241,43 @@ function aufDemFeld(letters, nb, own) {
     .map(({ w }) => w).sort(byGerman)
 }
 
-// How long to keep looking for a field with fewer extra words once one fits.
-const BESSER_MS = 4000
+// How long to keep improving the first field that fits, and how many touching words are re-laid each step.
+const BESSER_MS = 2000
+const NEU_LEGEN = 3
+
+/** Penalty of a field, lower is better: every other word costs, a common one more than a rare one
+ *  (Zipf 3, the rarest listed, costs 1; Zipf 6 costs 4). */
+export const punkte = (auch) => Math.round(auch.reduce((sum, word) => sum + ZIPF.get(word) - 2, 0))
+
+/** Ruin and recreate: pull out a few touching words, lay them again, keep the field if its penalty
+ *  is not higher than before. The thread stays where it is. */
+function verbessern(start, own, tabu, nb, deadline) {
+  let best = start
+  while (Date.now() < deadline) {
+    const [thread, ...rest] = best.words
+    const group = [shuffle([...rest])[0]]
+    while (group.length < NEU_LEGEN) {
+      const near = new Set(group.flatMap((g) => g.cells.flatMap((c) => nb[c])))
+      const next = shuffle(rest.filter((x) => !group.includes(x) && x.cells.some((c) => near.has(c))))[0]
+      if (!next) break
+      group.push(next)
+    }
+    const keep = [thread, ...rest.filter((x) => !group.includes(x))]
+    const letters = Array(nb.length).fill("")
+    for (const x of keep) x.cells.forEach((c, i) => (letters[c] = x.word[i]))
+    const free = new Set(group.flatMap((g) => g.cells))
+    const placed = fill(free, group.map((g) => g.word), nb, Math.min(deadline, Date.now() + 200), letters, keep.map((x) => x.word))
+    if (!placed || tabu.some((v) => countPlacements(letters, v, nb))) continue
+    const auch = aufDemFeld(letters, nb, own)
+    if (punkte(auch) > punkte(best.auch)) continue
+    const words = own.map((w) => ({ word: w, cells: placed[w] ?? keep.find((x) => x.word === w).cells }))
+    best = { words, auch }
+  }
+  return best
+}
 
 /** Lays out the words; the thread (first word) runs edge to edge, each word fits only one way.
- *  Of the fields found, returns the one with the fewest other words in it.
+ *  Improves the first field found towards few and rare other words.
  *  `verboten`: words that must not be layable; parts of your own words are ignored, they always are. */
 export function roterFaden(thread, others, seconds = 15, verboten = []) {
   const own = [thread, ...others]
@@ -253,8 +286,7 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
   const rows = size / COLS
   const nb = neighbours(size)
   const all = new Set(nb.keys())
-  let deadline = Date.now() + seconds * 1000
-  let best = null
+  const deadline = Date.now() + seconds * 1000
   while (Date.now() < deadline) {
     const across = Math.random() < 0.5
     const start = across ? Math.floor(Math.random() * rows) * COLS : Math.floor(Math.random() * COLS)
@@ -269,14 +301,12 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
       const placed = fill(free, others, nb, Math.min(deadline, Date.now() + 3000), letters, [thread])
       if (placed && !tabu.some((v) => countPlacements(letters, v, nb))) {
         const words = [{ word: thread, cells: path }, ...others.map((w) => ({ word: w, cells: placed[w] }))]
-        const auch = aufDemFeld(letters, nb, own)
-        if (!best) deadline = Math.min(deadline, Date.now() + BESSER_MS)
-        if (!best || auch.length < best.auch.length) best = { words, auch }
-        break
+        const first = { words, auch: aufDemFeld(letters, nb, own) }
+        return verbessern(first, own, tabu, nb, Math.min(deadline, Date.now() + BESSER_MS))
       }
     }
   }
-  return best
+  return null
 }
 
 // ---------- Vierergruppen ----------

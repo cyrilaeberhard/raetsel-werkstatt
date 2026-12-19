@@ -230,7 +230,7 @@ async function fadenHolen() {
     <div class="grid" style="grid-template-columns:repeat(${cols},44px)">${cells.map((c) => `<div class="cell" style="background:${c.color}">${esc(c.letter)}<sup>${c.step}</sup></div>`).join("")}</div>
     <table class="paths">${data.words.map((x, i) => `<tr><td><span class="chip" style="background:${COLORS[i % COLORS.length]}">${esc(x.word)}</span></td><td>${x.cells.map(at).join("  ")}</td></tr>`).join("")}</table>
     <p class="stats">Reihe/Spalte, beide ab 1. Das erste Wort ist der rote Faden.</p>
-    <p class="stats">Auch im Feld (passt eines zum Thema, anklicken und neu bauen):</p>
+    <p class="stats">Auch im Feld: ${data.auch.length} Wörter, ${w.punkte(data.auch)} Punkte (weniger ist besser). Passt eines zum Thema, anklicken und neu bauen:</p>
     <p>${data.auch.map((x) => `<button class="small" onclick="sperren(this)">${esc(x)}</button>`).join(" ") || "nichts"}</p>
     ${data.auch.length ? '<button class="go" onclick="fadenHolen()">Neu bauen ohne die angeklickten</button>' : ""}</div>`
 }

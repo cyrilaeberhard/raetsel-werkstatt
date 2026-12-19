@@ -26,6 +26,9 @@ for (const { word, cells: path } of ohne.words) path.forEach((c, i) => (feld[c] 
 assert.ok(!w.countPlacements(feld, "ETUI") && !w.countPlacements(feld, "RUTE"))
 assert.ok(ohne.auch.length && ohne.auch.every((x) => w.countPlacements(feld, x)) && !ohne.auch.includes("ETUI"))
 
+assert.ok(w.punkte(ohne.auch) >= ohne.auch.length, "jedes Zusatzwort kostet mindestens einen Punkt")
+assert.equal(w.punkte([]), 0)
+
 const r = w.rad("C", "FISHER")
 assert.ok(r.words.includes("FISCH") && r.full.includes("FISCHER") && !r.words.includes("ESCH"))
 assert.throws(() => w.rad("C", "FISH"))
