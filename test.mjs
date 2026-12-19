@@ -51,6 +51,7 @@ const bild = "..4...8...85...49..2.9....6.1........58.9..7.3...71......56..48...
 assert.deepEqual(w.sudokuTechniken(bild), { locked: 3, subset: 1, fish: 0, solved: true, score: 6 })
 assert.equal(w.sudokuMessen(bild), "schwer")
 assert.equal(w.sudokuRaten(bild), 0)
+assert.ok(w.haerter({ raten: 2, score: 0 }, { raten: 1, score: 9 }) && !w.haerter({ raten: 1, score: 1 }, { raten: 1, score: 2 }))
 assert.ok(w.sudokuTechniken(w.sudokuStufe("schwer")).score >= 6)
 assert.equal(w.solve(ultra.givens.map(Number), 2), 1)
 w.setBlocked(["STERN", "HAUS*"])

@@ -298,6 +298,9 @@ function variante(givens) {
   return next.map((d) => (d ? String(d) : ""))
 }
 
+/** True if rating `a` beats `b`: most guessing first, then most advanced steps. */
+export const haerter = (a, b) => !b || a.raten > b.raten || (a.raten === b.raten && a.score > b.score)
+
 /**
  * Searches for `ms` milliseconds for the hardest Sudoku: most guessing first, then most advanced steps.
  * Half of the tries vary the hardest so far, which on average gets further than random ones alone.
@@ -315,10 +318,9 @@ export async function sudokuUltra(ms = 15000) {
     const givens = fresh || count % 2 ? sudoku(17) : variante(start.givens) // 17 = remove everything that can be removed
     const found = { givens, raten: sudokuRaten(givens), ...sudokuTechniken(givens) }
     count++
-    const harder = (a, b) => !b || a.raten > b.raten || (a.raten === b.raten && a.score > b.score)
-    if (fresh || harder(found, start)) [start, stale] = [found, 0]
+    if (fresh || haerter(found, start)) [start, stale] = [found, 0]
     else stale++
-    if (harder(found, best)) best = found
+    if (haerter(found, best)) best = found
     if (Date.now() - paused > 50) {
       await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
       paused = Date.now()

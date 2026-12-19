@@ -8,6 +8,7 @@ Nichts geht direkt in den Blog: Ergebnisse ansehen, auswählen, im Admin von Han
 https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohne Server).
 
 - `index.html`, `werkstatt.js`: die Seite und die ganze Logik.
+- `sudoku-worker.js`: rechnet bei Sudoku Ultra auf je einem Prozessorkern.
 - `daten.js`: Wörter mit Häufigkeit, erzeugt von `export.py` (nicht von Hand ändern).
 - Sperrliste auf der Seite gilt nur im eigenen Browser. Dauerhaft: in `sperrliste.txt` eintragen, dann
   `pip install wordfreq && python3 export.py`, committen, pushen.

@@ -139,7 +139,7 @@ async function run(name, work) {
   $(name + "-error").textContent = ""
   try {
     await later()
-    return work()
+    return await work()
   } catch (error) {
     $(name + "-error").textContent = error.message
     return null
@@ -254,12 +254,28 @@ async function fadenHolen() {
     ${data.auch.length ? '<button class="go" onclick="fadenHolen()">Neu bauen ohne die angeklickten</button>' : ""}</div>`
 }
 
+/** Ultra on all cores but one; the hardest of all, with the tries added up. */
+async function ultraParallel(ms = 15000) {
+  const workers = Array.from({ length: Math.max(1, (navigator.hardwareConcurrency || 2) - 1) }, () => new Worker("./sudoku-worker.js", { type: "module" }))
+  try {
+    const results = await Promise.all(workers.map((worker) => new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => resolve(data)
+      worker.onerror = () => reject(new Error("Die Berechnung ist abgebrochen. Seite neu laden und nochmal versuchen."))
+      worker.postMessage(ms)
+    })))
+    const best = results.reduce((top, next) => (w.haerter(next, top) ? next : top))
+    return { ...best, count: results.reduce((sum, r) => sum + r.count, 0) }
+  } finally {
+    workers.forEach((worker) => worker.terminate())
+  }
+}
+
 async function sudokuHolen() {
   const stufe = $("sudoku-stufe").value
   $("sudoku-go").disabled = true
   $("sudoku-out").innerHTML = `<p class="stats">Rechnet ${stufe === "ultra" ? "15 Sekunden " : ""}…</p>`
   const sudokus = await run("sudoku", async () => {
-    if (stufe === "ultra") return [await w.sudokuUltra()]
+    if (stufe === "ultra") return [await ultraParallel()]
     if (stufe === "eigene") return [{ givens: w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))) }]
     return Object.keys(STUFEN).map((s) => ({ givens: w.sudokuStufe(s) }))
   })
