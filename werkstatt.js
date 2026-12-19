@@ -34,9 +34,16 @@ export const gesperrt = (word) => extraBlocked.some((b) => (b.endsWith("*") ? wo
 
 // ---------- Wortraten ----------
 
-export function wortVorschlaege(anzahl = 30, minZipf = 3.8, ohne = []) {
+/** Rarer is harder; easy words also have no letter twice. */
+const WORT_STUFEN = {
+  einfach: (e) => e.z >= 4.5 && new Set(e.w).size === 5,
+  mittel: (e) => e.z >= 3.8 && e.z < 4.5,
+  schwer: (e) => e.z >= 3.0 && e.z < 3.8,
+}
+
+export function wortVorschlaege(anzahl = 30, stufe = "mittel", ohne = []) {
   const used = new Set(ohne.map(upper))
-  const pool = FUENFER.filter((e) => e.z >= minZipf && !used.has(e.w) && !gesperrt(e.w)).map((e) => e.w)
+  const pool = FUENFER.filter((e) => WORT_STUFEN[stufe](e) && !used.has(e.w) && !gesperrt(e.w)).map((e) => e.w)
   return shuffle(pool).slice(0, anzahl)
 }
 
@@ -75,8 +82,15 @@ export function mitten(word, minZipf = 3.0) {
   return [...letters].map((c) => ({ center: c, outer: letters.replace(c, ""), count: anzahl(c, maskOf(letters), minZipf) }))
 }
 
+/** How much of the goal (60 % of the solutions, as in the blog) common words cover. Cut at thirds of 300 wheels. */
+export function radStufe(words) {
+  if (!words.length) return ""
+  const share = words.filter((word) => (ZIPF.get(word) ?? 0) >= 4).length / Math.ceil((words.length * 3) / 5)
+  return share >= 0.68 ? "einfach" : share >= 0.52 ? "mittel" : "schwer"
+}
+
 /** Letters of a common word with exactly seven different ones, a center giving 15 to 60 words. */
-export function radVorschlaege(n = 3, minZipf = 3.0) {
+export function radVorschlaege(n = 3, minZipf = 3.0, stufe = "") {
   const seeds = shuffle(LANGE.filter((e) => e.z >= 3.5 && new Set(e.w).size === 7 && !gesperrt(e.w)))
   const found = []
   for (const seed of seeds) {
@@ -87,7 +101,8 @@ export function radVorschlaege(n = 3, minZipf = 3.0) {
     })
     if (centers.length) {
       const center = pick(centers)
-      found.push({ from: seed.w, ...rad(center, letters.replace(center, ""), minZipf) })
+      const wheel = rad(center, letters.replace(center, ""), minZipf)
+      if (!stufe || radStufe(wheel.words) === stufe) found.push({ from: seed.w, ...wheel })
     }
     if (found.length === n) break
   }
@@ -132,6 +147,36 @@ export function sudoku(target = 28) {
     if (solve([...trial], 2) === 1) givens = trial
   }
   return givens.map((d) => (d ? String(d) : ""))
+}
+
+/** True if the two simple rules fill the grid: one digit fits a cell; with `places`, also one cell fits a digit. */
+function loesbar(givens, places) {
+  const grid = givens.map(Number)
+  const units = [0, 1, 2].flatMap((kind) => Array.from({ length: 9 }, (_, n) => [...Array(81).keys()].filter((i) =>
+    [Math.floor(i / 9), i % 9, Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3)][kind] === n)))
+  for (;;) {
+    const free = grid.map((v, i) => (v ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !PEERS[i].some((j) => grid[j] === d))))
+    let cell = free.findIndex((f) => f.length === 1)
+    let digit = free[cell]?.[0]
+    for (let u = 0; places && cell < 0 && u < units.length; u++) {
+      for (let d = 1; cell < 0 && d <= 9; d++) {
+        const fits = units[u].filter((i) => free[i].includes(d))
+        if (fits.length === 1) [cell, digit] = [fits[0], d]
+      }
+    }
+    if (cell < 0) return grid.every(Boolean)
+    grid[cell] = digit
+  }
+}
+
+export const sudokuMessen = (givens) => (loesbar(givens, false) ? "einfach" : loesbar(givens, true) ? "mittel" : "schwer")
+
+export function sudokuStufe(stufe = "mittel") {
+  const target = { einfach: 38, mittel: 28, schwer: 24 }[stufe]
+  for (;;) {
+    const givens = sudoku(target)
+    if (sudokuMessen(givens) === stufe) return givens
+  }
 }
 
 // ---------- Roter Faden ----------

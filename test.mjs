@@ -38,6 +38,13 @@ assert.ok(w.radVorschlaege(1)[0].words.length >= 15)
 const vorschlaege = w.wortVorschlaege(30)
 assert.equal(vorschlaege.length, 30)
 assert.ok(vorschlaege.every((x) => x.length === 5))
+for (const stufe of ["einfach", "mittel", "schwer"]) {
+  const s = w.sudokuStufe(stufe)
+  assert.equal(w.sudokuMessen(s), stufe)
+  assert.equal(w.solve(s.map(Number), 2), 1)
+  assert.equal(w.wortVorschlaege(5, stufe).length, 5)
+  assert.equal(w.radStufe(w.radVorschlaege(1, 3.0, stufe)[0].words), stufe)
+}
 w.setBlocked(["STERN", "HAUS*"])
 assert.ok(w.gesperrt("STERN") && w.gesperrt("HAUSE") && !w.gesperrt("MAUS"))
 w.setBlocked([])

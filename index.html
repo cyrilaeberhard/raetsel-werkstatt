@@ -54,7 +54,7 @@
   <p class="hint">Vorschläge für Wortraten. Schlechte Zeilen löschen, Rest kopieren und im Admin unter Wortraten › «Liste eintragen» einfügen (jede Zeile ein Tag).</p>
   <div class="row">
     <label>Anzahl <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
-    <label>Mindest-Häufigkeit <input id="wort-zipf" type="number" value="3.8" step="0.1" style="width:80px"></label>
+    <label>Stufe <select id="wort-stufe"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
     <button class="go" onclick="wortHolen()">Vorschläge</button>
   </div>
   <label>Schon benutzte Wörter (kommen nicht nochmal)<textarea id="wort-ohne" rows="2"></textarea></label>
@@ -70,6 +70,7 @@
     <span style="padding-bottom:8px;color:var(--soft)">oder</span>
     <label>Wort <input id="rad-wort" style="width:150px"></label>
     <label>Mindest-Häufigkeit <input id="rad-zipf" type="number" value="3.0" step="0.1" style="width:80px"></label>
+    <label>Stufe (nur Vorschläge) <select id="rad-stufe"><option value="">Egal</option><option value="einfach">Einfach</option><option value="mittel">Mittel</option><option value="schwer">Schwer</option></select></label>
     <button class="go" onclick="radHolen()">Los</button>
   </div>
   <p class="error" id="rad-error"></p>
@@ -89,9 +90,9 @@
 </section>
 
 <section id="sudoku">
-  <p class="hint">Sudoku mit genau einer Lösung. Weniger Vorgaben = schwerer (unter etwa 24 dauert es lange). Im Admin die Ziffern ins Gitter tippen.</p>
+  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: beides reicht nicht. Im Admin die Ziffern ins Gitter tippen.</p>
   <div class="row">
-    <label>Vorgaben <input id="sudoku-vorgaben" type="number" value="28" min="17" max="60" style="width:80px"></label>
+    <label>Stufe <select id="sudoku-stufe"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
     <button class="go" onclick="sudokuHolen()">Neues Sudoku</button>
   </div>
   <p class="error" id="sudoku-error"></p>
@@ -158,7 +159,7 @@ function sperreSpeichern() {
 sperreSpeichern()
 
 async function wortHolen() {
-  const words = await run("wort", () => w.wortVorschlaege(Number($("wort-anzahl").value) || 30, Number($("wort-zipf").value), $("wort-ohne").value.split(/\s+/).filter(Boolean)))
+  const words = await run("wort", () => w.wortVorschlaege(Number($("wort-anzahl").value) || 30, $("wort-stufe").value, $("wort-ohne").value.split(/\s+/).filter(Boolean)))
   if (!words) return
   $("wort-out").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${words.length} Wörter</h3>${copyButton("wort-liste")}</div>
     <textarea id="wort-liste" rows="${Math.min(words.length, 20)}">${words.join("\n")}</textarea></div>`
@@ -169,6 +170,7 @@ function radCard(r, i) {
     ${r.from ? `<p class="stats">aus ${esc(r.from)}</p>` : ""}
     <div class="split"><div>
       <p>Mitte: <b>${esc(r.center)}</b> · Aussen: <b>${esc(r.outer)}</b></p>
+      <p class="stats">Stufe: <b id="rad-s-${i}">${w.radStufe(r.words)}</b></p>
       <p class="stats">Alle sieben Buchstaben: ${esc(r.full.join(", ") || "keins")}</p>
       <div class="row" style="justify-content:space-between;margin:0 0 6px"><span class="stats" id="rad-n-${i}">${r.words.length} Lösungen</span>${copyButton("rad-liste-" + i)}</div>
       <p class="stats">Anklicken = zu den Bonuswörtern</p>
@@ -187,6 +189,7 @@ function radChips(i, seite, woerter) {
 }
 function radZaehlen(i) {
   $("rad-n-" + i).textContent = radWoerter(i, "liste").length + " Lösungen"
+  $("rad-s-" + i).textContent = w.radStufe(radWoerter(i, "liste"))
   $("rad-b-" + i).textContent = radWoerter(i, "bonus").length + " Bonuswörter"
   for (const seite of ["liste", "bonus"]) $(`rad-chips-${seite}-${i}`).innerHTML = radChips(i, seite, radWoerter(i, seite))
 }
@@ -202,7 +205,7 @@ async function radHolen(mitte, aussen) {
   const m = mitte ?? $("rad-mitte").value, a = aussen ?? $("rad-aussen").value, word = mitte ? "" : $("rad-wort").value
   $("rad-out").innerHTML = '<p class="stats">Sucht …</p>'
   const data = await run("rad", () =>
-    m.trim() || a.trim() ? { wheels: [w.rad(m, a, minZipf)] } : word.trim() ? { centers: w.mitten(word, minZipf) } : { wheels: w.radVorschlaege(3, minZipf) })
+    m.trim() || a.trim() ? { wheels: [w.rad(m, a, minZipf)] } : word.trim() ? { centers: w.mitten(word, minZipf) } : { wheels: w.radVorschlaege(3, minZipf, $("rad-stufe").value) })
   if (!data) return ($("rad-out").innerHTML = "")
   $("rad-out").innerHTML = data.centers
     ? `<div class="card"><h3>Welche Mitte?</h3>${data.centers.map((c) =>
@@ -250,9 +253,9 @@ async function fadenHolen() {
 
 async function sudokuHolen() {
   $("sudoku-out").innerHTML = '<p class="stats">Rechnet …</p>'
-  const givens = await run("sudoku", () => w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))))
+  const givens = await run("sudoku", () => w.sudokuStufe($("sudoku-stufe").value))
   if (!givens) return ($("sudoku-out").innerHTML = "")
-  $("sudoku-out").innerHTML = `<div class="card"><p>${givens.filter(Boolean).length} Vorgaben</p><div class="sudoku">${givens.map((g, i) =>
+  $("sudoku-out").innerHTML = `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben</p><div class="sudoku">${givens.map((g, i) =>
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
 }
 
