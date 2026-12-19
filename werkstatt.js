@@ -196,19 +196,82 @@ function loesbar(givens, places) {
   return grid.every(Boolean)
 }
 
-/** How many guesses are needed where the simple rules stop. 0 = none. */
-export function sudokuSchwere(givens) {
-  const guesses = (grid) => {
-    const free = fillSimple(grid, true)
-    let best = -1
-    for (let i = 0; i < 81; i++) if (!grid[i] && (best < 0 || free[i].length < free[best].length)) best = i
-    if (best < 0) return 0
-    return free[best].reduce((sum, d) => sum + 1 + guesses(grid.map((v, i) => (i === best ? d : v))), 0)
+// ---------- Sudoku: how a person solves it ----------
+
+const HOUSES = [ROW, COL, BOX].flatMap((kind) => Array.from({ length: 9 }, (_, n) => [...Array(81).keys()].filter((i) => kind[i] === n)))
+const LINES = [HOUSES.slice(0, 9), HOUSES.slice(9, 18)]
+const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+const combos = (list, n, from = 0) => (n === 0 ? [[]] : list.slice(from).flatMap((x, k) => combos(list, n - 1, from + k + 1).map((rest) => [x, ...rest])))
+
+/**
+ * Solves like a person, always with the easiest technique that gets further, never guessing.
+ * Counts how often each harder one was needed. `solved` false = needs more than these.
+ */
+export function sudokuTechniken(givens) {
+  const grid = Array(81).fill(0)
+  const can = Array(81).fill(511) // candidate digits per cell, one bit each
+  const put = (i, d) => {
+    grid[i] = d
+    can[i] = 0
+    for (const j of PEERS[i]) can[j] &= ~(1 << (d - 1))
   }
-  return guesses(givens.map(Number))
+  givens.forEach((g, i) => g && put(i, Number(g)))
+  const where = (cells, d) => cells.filter((i) => can[i] & (1 << (d - 1)))
+  const drop = (cells, mask) => cells.reduce((hit, i) => {
+    if (!(can[i] & mask)) return hit
+    can[i] &= ~mask
+    return true
+  }, false)
+
+  const single = () => {
+    const i = can.findIndex((mask) => BITS[mask] === 1)
+    if (i >= 0) return put(i, Math.log2(can[i]) + 1) ?? true
+    return HOUSES.some((house) => DIGITS.some((d) => {
+      const fits = where(house, d)
+      return fits.length === 1 && (put(fits[0], d) ?? true)
+    }))
+  }
+  // A digit's places in one house all lie in another: it goes from the rest of that one.
+  const locked = () => HOUSES.some((a) => DIGITS.some((d) => {
+    const fits = where(a, d)
+    return fits.length > 1 && HOUSES.some((b) => b !== a && fits.every((i) => b.includes(i)) && drop(b.filter((i) => !fits.includes(i)), 1 << (d - 1)))
+  }))
+  // n cells that share n digits (naked), or n digits that only fit n cells (hidden).
+  const subset = () => [2, 3, 4].some((n) => HOUSES.some((house) => {
+    const open = house.filter((i) => can[i])
+    if (open.length <= n) return false
+    return combos(open, n).some((cells) => {
+      const mask = cells.reduce((m, i) => m | can[i], 0)
+      return BITS[mask] === n && drop(open.filter((i) => !cells.includes(i)), mask)
+    }) || combos(DIGITS.filter((d) => where(open, d).length), n).some((digits) => {
+      const mask = digits.reduce((m, d) => m | (1 << (d - 1)), 0)
+      const cells = open.filter((i) => can[i] & mask)
+      return cells.length === n && drop(cells, 511 & ~mask)
+    })
+  }))
+  // X-Wing and Swordfish: n rows with a digit only in the same n columns (or the other way round).
+  const fish = () => [2, 3].some((n) => [0, 1].some((side) => DIGITS.some((d) => {
+    const lines = LINES[side].filter((line) => where(line, d).length > 1 && where(line, d).length <= n)
+    return combos(lines, n).some((base) => {
+      const cells = base.flatMap((line) => where(line, d))
+      const cover = LINES[1 - side].filter((line) => cells.some((i) => line.includes(i)))
+      return cover.length === n && drop(cover.flat().filter((i) => !cells.includes(i)), 1 << (d - 1))
+    })
+  })))
+
+  const used = { locked: 0, subset: 0, fish: 0 }
+  for (;;) {
+    if (single()) continue
+    if (locked()) used.locked++
+    else if (subset()) used.subset++
+    else if (fish()) used.fish++
+    else break
+  }
+  // ponytail: fixed weights, no chains or wings; add those if the hardest ones still feel too easy.
+  return { ...used, solved: grid.every(Boolean), score: used.locked + 3 * used.subset + 10 * used.fish }
 }
 
-/** Generates for `ms` milliseconds and keeps the Sudoku that needs the most guesses. */
+/** Generates for `ms` milliseconds and keeps the hardest Sudoku a person can still solve without guessing. */
 export async function sudokuUltra(ms = 15000) {
   const end = Date.now() + ms
   let best = null
@@ -216,25 +279,35 @@ export async function sudokuUltra(ms = 15000) {
   let paused = Date.now()
   do {
     const givens = sudoku(17) // 17 = remove everything that can be removed
-    const guesses = sudokuSchwere(givens)
+    const rating = sudokuTechniken(givens)
     count++
-    if (!best || guesses > best.guesses) best = { givens, guesses }
+    if (rating.solved && (!best || rating.score > best.score)) best = { givens, ...rating }
     if (Date.now() - paused > 50) {
       await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
       paused = Date.now()
     }
-  } while (Date.now() < end)
+  } while (!best || Date.now() < end)
   return { ...best, count }
 }
 
-export const sudokuMessen = (givens) => (loesbar(givens, false) ? "einfach" : loesbar(givens, true) ? "mittel" : "schwer")
+/** By what a person needs: one digit per cell, then also one cell per digit, then harder techniques. */
+export function sudokuMessen(givens) {
+  if (loesbar(givens, false)) return "einfach"
+  if (loesbar(givens, true)) return "mittel"
+  return sudokuTechniken(givens).solved ? "schwer" : "extrem" // extrem: beyond these, never generated
+}
 
 export function sudokuStufe(stufe = "mittel") {
-  // 17 = remove everything that can be removed; hard also needs at least 10 guesses, not just one.
+  // 17 = remove everything that can be removed. Hard also needs more than one or two advanced steps.
   const target = { einfach: 38, mittel: 28, schwer: 17 }[stufe]
   for (;;) {
     const givens = sudoku(target)
-    if (stufe === "schwer" ? sudokuSchwere(givens) >= 10 : sudokuMessen(givens) === stufe) return givens
+    if (stufe !== "schwer") {
+      if (sudokuMessen(givens) === stufe) return givens
+      continue
+    }
+    const rating = sudokuTechniken(givens)
+    if (rating.solved && rating.score >= 6) return givens
   }
 }
 
