@@ -46,10 +46,11 @@ for (const stufe of ["einfach", "mittel", "schwer"]) {
   assert.equal(w.radStufe(w.radVorschlaege(1, 3.0, stufe)[0].words), stufe)
 }
 const ultra = await w.sudokuUltra(500)
-assert.ok(ultra.solved && ultra.score > 0 && ultra.count > 1)
+assert.ok(ultra.count > 1 && ultra.raten + ultra.score > 0)
 const bild = "..4...8...85...49..2.9....6.1........58.9..7.3...71......56..48.......3...2...5..".split("").map((c) => (c === "." ? "" : c))
 assert.deepEqual(w.sudokuTechniken(bild), { locked: 3, subset: 1, fish: 0, solved: true, score: 6 })
 assert.equal(w.sudokuMessen(bild), "schwer")
+assert.equal(w.sudokuRaten(bild), 0)
 assert.ok(w.sudokuTechniken(w.sudokuStufe("schwer")).score >= 6)
 assert.equal(w.solve(ultra.givens.map(Number), 2), 1)
 w.setBlocked(["STERN", "HAUS*"])

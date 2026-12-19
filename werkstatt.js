@@ -208,6 +208,12 @@ const combos = (list, n, from = 0) => (n === 0 ? [[]] : list.slice(from).flatMap
  * Counts how often each harder one was needed. `solved` false = needs more than these.
  */
 export function sudokuTechniken(givens) {
+  const { grid, used } = logik(givens.map(Number))
+  // ponytail: fixed weights, no chains or wings; what needs them counts as guessing.
+  return { ...used, solved: grid.every(Boolean), score: used.locked + 3 * used.subset + 10 * used.fish }
+}
+
+function logik(givens) {
   const grid = Array(81).fill(0)
   const can = Array(81).fill(511) // candidate digits per cell, one bit each
   const put = (i, d) => {
@@ -215,7 +221,7 @@ export function sudokuTechniken(givens) {
     can[i] = 0
     for (const j of PEERS[i]) can[j] &= ~(1 << (d - 1))
   }
-  givens.forEach((g, i) => g && put(i, Number(g)))
+  givens.forEach((g, i) => g && put(i, g))
   const where = (cells, d) => cells.filter((i) => can[i] & (1 << (d - 1)))
   const drop = (cells, mask) => cells.reduce((hit, i) => {
     if (!(can[i] & mask)) return hit
@@ -267,26 +273,57 @@ export function sudokuTechniken(givens) {
     else if (fish()) used.fish++
     else break
   }
-  // ponytail: fixed weights, no chains or wings; add those if the hardest ones still feel too easy.
-  return { ...used, solved: grid.every(Boolean), score: used.locked + 3 * used.subset + 10 * used.fish }
+  return { grid, can, used }
 }
 
-/** Generates for `ms` milliseconds and keeps the hardest Sudoku a person can still solve without guessing. */
+/** Guesses still needed where all techniques are stuck (every branch, so it also proves uniqueness). */
+export function sudokuRaten(givens) {
+  const { grid, can } = logik(givens.map(Number))
+  let best = -1
+  for (let i = 0; i < 81; i++) if (!grid[i] && (best < 0 || BITS[can[i]] < BITS[can[best]])) best = i
+  if (best < 0) return 0
+  return DIGITS.filter((d) => can[best] & (1 << (d - 1))).reduce((sum, d) => sum + 1 + sudokuRaten(grid.map((v, i) => (i === best ? d : v))), 0)
+}
+
+/** A neighbour of a Sudoku: a few solution digits added, then again as much removed as possible. */
+function variante(givens) {
+  const full = givens.map(Number)
+  solve(full, 1)
+  let next = givens.map(Number)
+  for (const i of shuffle([...Array(81).keys()].filter((i) => !next[i])).slice(0, 3)) next[i] = full[i]
+  for (const i of shuffle([...Array(81).keys()].filter((i) => next[i]))) {
+    const trial = next.map((d, j) => (j === i ? 0 : d))
+    if (solve([...trial], 2) === 1) next = trial
+  }
+  return next.map((d) => (d ? String(d) : ""))
+}
+
+/**
+ * Searches for `ms` milliseconds for the hardest Sudoku: most guessing first, then most advanced steps.
+ * Half of the tries vary the hardest so far, which on average gets further than random ones alone.
+ */
 export async function sudokuUltra(ms = 15000) {
   const end = Date.now() + ms
   let best = null
+  let start = null // hardest of the current climb; restarted when it stops improving
+  let stale = 0
   let count = 0
   let paused = Date.now()
   do {
-    const givens = sudoku(17) // 17 = remove everything that can be removed
-    const rating = sudokuTechniken(givens)
+    const fresh = !start || stale > 300
+    if (fresh) stale = 0
+    const givens = fresh || count % 2 ? sudoku(17) : variante(start.givens) // 17 = remove everything that can be removed
+    const found = { givens, raten: sudokuRaten(givens), ...sudokuTechniken(givens) }
     count++
-    if (rating.solved && (!best || rating.score > best.score)) best = { givens, ...rating }
+    const harder = (a, b) => !b || a.raten > b.raten || (a.raten === b.raten && a.score > b.score)
+    if (fresh || harder(found, start)) [start, stale] = [found, 0]
+    else stale++
+    if (harder(found, best)) best = found
     if (Date.now() - paused > 50) {
       await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
       paused = Date.now()
     }
-  } while (!best || Date.now() < end)
+  } while (Date.now() < end)
   return { ...best, count }
 }
 

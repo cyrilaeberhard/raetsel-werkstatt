@@ -89,7 +89,7 @@
 </section>
 
 <section id="sudoku">
-  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: braucht mehrere fortgeschrittene Techniken (gebundene Kandidaten, Paare, X-Wing), aber kein Raten. Ultra: rechnet 15 Sekunden und nimmt das Sudoku mit den meisten fortgeschrittenen Schritten, das man noch ohne Raten lösen kann. Eigene: du wählst die Zahl der Vorgaben. Im Admin die Ziffern ins Gitter tippen.</p>
+  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: braucht mehrere fortgeschrittene Techniken (gebundene Kandidaten, Paare, X-Wing), aber kein Raten. Ultra: sucht 15 Sekunden lang das schwierigste Sudoku, auch wenn man darin raten oder sehr seltene Techniken kennen muss. Eigene: du wählst die Zahl der Vorgaben. Im Admin die Ziffern ins Gitter tippen.</p>
   <div class="row">
     <label>Art <select id="sudoku-stufe" onchange="document.getElementById('sudoku-eigene').hidden = this.value !== 'eigene'"><option value="drei">Einfach, Mittel, Schwer</option><option value="ultra">Ultra (15 Sekunden)</option><option value="eigene">Eigene Vorgaben</option></select></label>
     <label id="sudoku-eigene" hidden>Vorgaben <input id="sudoku-vorgaben" type="number" value="28" min="17" max="60" style="width:80px"></label>
@@ -269,6 +269,7 @@ async function sudokuHolen() {
 function sudokuCard(data) {
   const { givens } = data
   const needs = [[data.locked, "gebundene Kandidaten"], [data.subset, "Paare/Dreier"], [data.fish, "X-Wing/Swordfish"]].filter(([n]) => n).map(([n, name]) => `${n}× ${name}`)
+  if (data.raten) needs.push(`${data.raten} Rateschritte darüber hinaus`)
   const ultra = data.count ? ` · braucht ${needs.join(", ") || "nur einfache Regeln"} (härtestes von ${data.count})` : ""
   return `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben${ultra}</p><div class="sudoku">${givens.map((g, i) =>
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
