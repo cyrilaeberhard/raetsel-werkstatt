@@ -34,11 +34,11 @@ export const gesperrt = (word) => extraBlocked.some((b) => (b.endsWith("*") ? wo
 
 // ---------- Wortraten ----------
 
-/** Rarer is harder; easy words also have no letter twice. */
+/** Rarer is harder. Easy words have no letter twice; hard ones have one, or a rare letter. */
 const WORT_STUFEN = {
   einfach: (e) => e.z >= 4.5 && new Set(e.w).size === 5,
   mittel: (e) => e.z >= 3.8 && e.z < 4.5,
-  schwer: (e) => e.z >= 3.0 && e.z < 3.8,
+  schwer: (e) => e.z >= 3.0 && e.z < 3.5 && (new Set(e.w).size < 5 || /[ÄÖÜJQXYVZ]/.test(e.w)),
 }
 
 export function wortVorschlaege(anzahl = 30, stufe = "mittel", ohne = []) {
@@ -82,11 +82,11 @@ export function mitten(word, minZipf = 3.0) {
   return [...letters].map((c) => ({ center: c, outer: letters.replace(c, ""), count: anzahl(c, maskOf(letters), minZipf) }))
 }
 
-/** How much of the goal (60 % of the solutions, as in the blog) common words cover. Cut at thirds of 300 wheels. */
+/** How much of the goal (60 % of the solutions, as in the blog) common words cover. Easy: top third of 300 wheels, hard: bottom tenth. */
 export function radStufe(words) {
   if (!words.length) return ""
   const share = words.filter((word) => (ZIPF.get(word) ?? 0) >= 4).length / Math.ceil((words.length * 3) / 5)
-  return share >= 0.68 ? "einfach" : share >= 0.52 ? "mittel" : "schwer"
+  return share >= 0.68 ? "einfach" : share >= 0.4 ? "mittel" : "schwer"
 }
 
 /** Letters of a common word with exactly seven different ones, a center giving 15 to 60 words. */
@@ -115,25 +115,44 @@ const PEERS = Array.from({ length: 81 }, (_, i) =>
   Array.from({ length: 81 }, (_, j) => j).filter((j) => j !== i && (Math.floor(j / 9) === Math.floor(i / 9) || j % 9 === i % 9 ||
     (Math.floor(j / 27) === Math.floor(i / 27) && Math.floor((j % 9) / 3) === Math.floor((i % 9) / 3)))))
 
+const ROW = Array.from({ length: 81 }, (_, i) => Math.floor(i / 9))
+const COL = Array.from({ length: 81 }, (_, i) => i % 9)
+const BOX = Array.from({ length: 81 }, (_, i) => Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3))
+const BITS = Array.from({ length: 512 }, (_, mask) => mask.toString(2).split("1").length - 1)
+
 /** Count solutions up to `limit`; fills `grid` (0 = empty) with the first one found. */
 export function solve(grid, limit, random = false) {
-  let best = -1
-  let options = []
-  for (let i = 0; i < 81; i++) {
-    if (grid[i]) continue
-    const used = new Set(PEERS[i].map((j) => grid[j]))
-    const free = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !used.has(d))
-    if (best < 0 || free.length < options.length) [best, options] = [i, free]
+  // One bit per digit already used in each row, column and box: far faster than scanning the peers.
+  const rows = Array(9).fill(0), cols = Array(9).fill(0), boxes = Array(9).fill(0)
+  const flip = (i, bit) => { rows[ROW[i]] ^= bit; cols[COL[i]] ^= bit; boxes[BOX[i]] ^= bit }
+  const empty = []
+  grid.forEach((d, i) => (d ? flip(i, 1 << (d - 1)) : empty.push(i)))
+  const search = (left, wanted) => {
+    if (!left) return 1
+    // Fill the cell with the fewest choices first; it is moved to the end of the open part of `empty`.
+    let best = 0, free = 0, fewest = 10
+    for (let k = 0; k < left && fewest > 1; k++) {
+      const i = empty[k]
+      const mask = 511 & ~(rows[ROW[i]] | cols[COL[i]] | boxes[BOX[i]])
+      if (BITS[mask] < fewest) [best, free, fewest] = [k, mask, BITS[mask]]
+    }
+    const cell = empty[best]
+    empty[best] = empty[left - 1]
+    empty[left - 1] = cell
+    let digits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => free & (1 << (d - 1)))
+    if (random) digits = shuffle(digits)
+    let total = 0
+    for (const d of digits) {
+      grid[cell] = d
+      flip(cell, 1 << (d - 1))
+      total += search(left - 1, wanted - total)
+      flip(cell, 1 << (d - 1))
+      if (total >= wanted) return total
+    }
+    grid[cell] = 0
+    return total
   }
-  if (best < 0) return 1
-  let total = 0
-  for (const d of random ? shuffle(options) : options) {
-    grid[best] = d
-    total += solve(grid, limit - total, random)
-    if (total >= limit) return total
-  }
-  grid[best] = 0
-  return total
+  return search(empty.length, limit)
 }
 
 /** A Sudoku with exactly one solution and about `target` givens. "" = empty. */
@@ -194,12 +213,16 @@ export async function sudokuUltra(ms = 15000) {
   const end = Date.now() + ms
   let best = null
   let count = 0
+  let paused = Date.now()
   do {
     const givens = sudoku(17) // 17 = remove everything that can be removed
     const guesses = sudokuSchwere(givens)
     count++
     if (!best || guesses > best.guesses) best = { givens, guesses }
-    await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
+    if (Date.now() - paused > 50) {
+      await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
+      paused = Date.now()
+    }
   } while (Date.now() < end)
   return { ...best, count }
 }
@@ -207,10 +230,11 @@ export async function sudokuUltra(ms = 15000) {
 export const sudokuMessen = (givens) => (loesbar(givens, false) ? "einfach" : loesbar(givens, true) ? "mittel" : "schwer")
 
 export function sudokuStufe(stufe = "mittel") {
-  const target = { einfach: 38, mittel: 28, schwer: 24 }[stufe]
+  // 17 = remove everything that can be removed; hard also needs at least 10 guesses, not just one.
+  const target = { einfach: 38, mittel: 28, schwer: 17 }[stufe]
   for (;;) {
     const givens = sudoku(target)
-    if (sudokuMessen(givens) === stufe) return givens
+    if (stufe === "schwer" ? sudokuSchwere(givens) >= 10 : sudokuMessen(givens) === stufe) return givens
   }
 }
 

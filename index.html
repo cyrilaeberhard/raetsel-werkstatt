@@ -54,8 +54,7 @@
 <section id="wort">
   <p class="hint">Vorschläge für Wortraten. Schlechte Zeilen löschen, Rest kopieren und im Admin unter Wortraten › «Liste eintragen» einfügen (jede Zeile ein Tag).</p>
   <div class="row">
-    <label>Anzahl <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
-    <label>Stufe <select id="wort-stufe"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
+    <label>Anzahl je Stufe <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
     <button class="go" onclick="wortHolen()">Vorschläge</button>
   </div>
   <label>Schon benutzte Wörter (kommen nicht nochmal)<textarea id="wort-ohne" rows="2"></textarea></label>
@@ -64,14 +63,13 @@
 </section>
 
 <section id="rad">
-  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für Vorschläge. Ein Wort anklicken schiebt es zwischen Lösungen und Bonuswörtern.</p>
+  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für drei Vorschläge (einfach, mittel, schwer). Ein Wort anklicken schiebt es zwischen Lösungen und Bonuswörtern.</p>
   <div class="row">
     <label>Mitte <input id="rad-mitte" maxlength="1" style="width:60px"></label>
     <label>Aussen <input id="rad-aussen" maxlength="6" style="width:110px"></label>
     <span style="padding-bottom:8px;color:var(--soft)">oder</span>
     <label>Wort <input id="rad-wort" style="width:150px"></label>
     <label>Mindest-Häufigkeit <input id="rad-zipf" type="number" value="3.0" step="0.1" style="width:80px"></label>
-    <label>Stufe (nur Vorschläge) <select id="rad-stufe"><option value="">Egal</option><option value="einfach">Einfach</option><option value="mittel">Mittel</option><option value="schwer">Schwer</option></select></label>
     <button class="go" onclick="radHolen()">Los</button>
   </div>
   <p class="error" id="rad-error"></p>
@@ -91,9 +89,9 @@
 </section>
 
 <section id="sudoku">
-  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: beides reicht nicht. Ultra: rechnet 15 Sekunden und nimmt das Sudoku, bei dem man am meisten raten muss. Eigene: du wählst die Zahl der Vorgaben. Im Admin die Ziffern ins Gitter tippen.</p>
+  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: beides reicht nicht, und man muss mindestens zehnmal raten. Ultra: rechnet 15 Sekunden und nimmt das Sudoku, bei dem man am meisten raten muss. Eigene: du wählst die Zahl der Vorgaben. Im Admin die Ziffern ins Gitter tippen.</p>
   <div class="row">
-    <label>Stufe <select id="sudoku-stufe" onchange="document.getElementById('sudoku-eigene').hidden = this.value !== 'eigene'"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option><option value="ultra">Ultra (15 Sekunden)</option><option value="eigene">Eigene Vorgaben</option></select></label>
+    <label>Art <select id="sudoku-stufe" onchange="document.getElementById('sudoku-eigene').hidden = this.value !== 'eigene'"><option value="drei">Einfach, Mittel, Schwer</option><option value="ultra">Ultra (15 Sekunden)</option><option value="eigene">Eigene Vorgaben</option></select></label>
     <label id="sudoku-eigene" hidden>Vorgaben <input id="sudoku-vorgaben" type="number" value="28" min="17" max="60" style="width:80px"></label>
     <button class="go" id="sudoku-go" onclick="sudokuHolen()">Neues Sudoku</button>
   </div>
@@ -160,11 +158,14 @@ function sperreSpeichern() {
 }
 sperreSpeichern()
 
+const STUFEN = { einfach: "Einfach", mittel: "Mittel", schwer: "Schwer" }
+
 async function wortHolen() {
-  const words = await run("wort", () => w.wortVorschlaege(Number($("wort-anzahl").value) || 30, $("wort-stufe").value, $("wort-ohne").value.split(/\s+/).filter(Boolean)))
-  if (!words) return
-  $("wort-out").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${words.length} Wörter</h3>${copyButton("wort-liste")}</div>
-    <textarea id="wort-liste" rows="${Math.min(words.length, 20)}">${words.join("\n")}</textarea></div>`
+  const lists = await run("wort", () => Object.keys(STUFEN).map((stufe) =>
+    [stufe, w.wortVorschlaege(Number($("wort-anzahl").value) || 30, stufe, $("wort-ohne").value.split(/\s+/).filter(Boolean))]))
+  if (!lists) return
+  $("wort-out").innerHTML = lists.map(([stufe, words]) => `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${STUFEN[stufe]}: ${words.length} Wörter</h3>${copyButton("wort-liste-" + stufe)}</div>
+    <textarea id="wort-liste-${stufe}" rows="${Math.min(words.length, 10)}">${words.join("\n")}</textarea></div>`).join("")
 }
 
 function radCard(r, i) {
@@ -207,7 +208,7 @@ async function radHolen(mitte, aussen) {
   const m = mitte ?? $("rad-mitte").value, a = aussen ?? $("rad-aussen").value, word = mitte ? "" : $("rad-wort").value
   $("rad-out").innerHTML = '<p class="stats">Sucht …</p>'
   const data = await run("rad", () =>
-    m.trim() || a.trim() ? { wheels: [w.rad(m, a, minZipf)] } : word.trim() ? { centers: w.mitten(word, minZipf) } : { wheels: w.radVorschlaege(3, minZipf, $("rad-stufe").value) })
+    m.trim() || a.trim() ? { wheels: [w.rad(m, a, minZipf)] } : word.trim() ? { centers: w.mitten(word, minZipf) } : { wheels: Object.keys(STUFEN).flatMap((stufe) => w.radVorschlaege(1, minZipf, stufe)) })
   if (!data) return ($("rad-out").innerHTML = "")
   $("rad-out").innerHTML = data.centers
     ? `<div class="card"><h3>Welche Mitte?</h3>${data.centers.map((c) =>
@@ -257,16 +258,18 @@ async function sudokuHolen() {
   const stufe = $("sudoku-stufe").value
   $("sudoku-go").disabled = true
   $("sudoku-out").innerHTML = `<p class="stats">Rechnet ${stufe === "ultra" ? "15 Sekunden " : ""}…</p>`
-  const data = await run("sudoku", async () => {
-    if (stufe === "ultra") return w.sudokuUltra()
-    if (stufe !== "eigene") return { givens: w.sudokuStufe(stufe) }
-    return { givens: w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))) }
+  const sudokus = await run("sudoku", async () => {
+    if (stufe === "ultra") return [await w.sudokuUltra()]
+    if (stufe === "eigene") return [{ givens: w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))) }]
+    return Object.keys(STUFEN).map((s) => ({ givens: w.sudokuStufe(s) }))
   })
   $("sudoku-go").disabled = false
-  if (!data) return ($("sudoku-out").innerHTML = "")
+  $("sudoku-out").innerHTML = (sudokus ?? []).map(sudokuCard).join("")
+}
+function sudokuCard(data) {
   const { givens } = data
   const ultra = data.count ? ` · ${data.guesses} Rateschritte (härtestes von ${data.count})` : ""
-  $("sudoku-out").innerHTML = `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben${ultra}</p><div class="sudoku">${givens.map((g, i) =>
+  return `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben${ultra}</p><div class="sudoku">${givens.map((g, i) =>
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
 }
 
