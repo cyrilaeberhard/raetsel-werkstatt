@@ -175,6 +175,8 @@ function radCard(r, i) {
     </div><div>
       <p class="stats">Vielleicht (${r.maybe.length}), anklicken = dazunehmen</p>
       <div class="chips">${r.maybe.map((m) => `<span class="chip" onclick="radDazu(${i}, '${esc(m)}', this)">${esc(m)}</span>`).join("")}</div>
+      <div class="row" style="justify-content:space-between;margin:8px 0 6px"><span class="stats">Bonuswörter für den Blog</span>${copyButton("rad-bonus-" + i)}</div>
+      <textarea id="rad-bonus-${i}" rows="6">${r.maybe.join("\n")}</textarea>
     </div></div></div>`
 }
 function radZaehlen(i) { $("rad-n-" + i).textContent = $("rad-liste-" + i).value.split("\n").filter((x) => x.trim()).length + " Lösungen" }
@@ -182,6 +184,8 @@ function radDazu(i, word, chip) {
   const list = $("rad-liste-" + i)
   list.value = [...list.value.split("\n").filter((x) => x.trim()), word].sort((a, b) => a.localeCompare(b, "de")).join("\n")
   chip.remove()
+  const bonus = $("rad-bonus-" + i)
+  bonus.value = bonus.value.split("\n").filter((x) => x !== word).join("\n")
   radZaehlen(i)
 }
 async function radHolen(mitte, aussen) {
