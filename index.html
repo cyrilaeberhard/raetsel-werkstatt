@@ -35,6 +35,7 @@
   .cell { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 20px Georgia, serif; position: relative; }
   .cell sup { position: absolute; right: 5px; top: 3px; font: 9px system-ui; }
   table.paths td { padding: 2px 12px 2px 0; font-family: ui-monospace, monospace; font-size: 13px; }
+  [hidden] { display: none !important; }
   .sudoku { display: grid; grid-template-columns: repeat(9, 34px); border: 2px solid var(--ink); width: max-content; }
   .sudoku div { height: 34px; display: grid; place-items: center; border: 1px solid var(--line); font-size: 18px; background: #fff; }
   .sudoku .alt { background: var(--paper); }
@@ -90,10 +91,11 @@
 </section>
 
 <section id="sudoku">
-  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: beides reicht nicht. Im Admin die Ziffern ins Gitter tippen.</p>
+  <p class="hint">Sudoku mit genau einer Lösung. Einfach: in eine Zelle passt jeweils nur eine Ziffer. Mittel: man muss auch den einzigen Platz für eine Ziffer suchen. Schwer: beides reicht nicht. Ultra: rechnet 15 Sekunden und nimmt das Sudoku, bei dem man am meisten raten muss. Eigene: du wählst die Zahl der Vorgaben. Im Admin die Ziffern ins Gitter tippen.</p>
   <div class="row">
-    <label>Stufe <select id="sudoku-stufe"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
-    <button class="go" onclick="sudokuHolen()">Neues Sudoku</button>
+    <label>Stufe <select id="sudoku-stufe" onchange="document.getElementById('sudoku-eigene').hidden = this.value !== 'eigene'"><option value="einfach">Einfach</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option><option value="ultra">Ultra (15 Sekunden)</option><option value="eigene">Eigene Vorgaben</option></select></label>
+    <label id="sudoku-eigene" hidden>Vorgaben <input id="sudoku-vorgaben" type="number" value="28" min="17" max="60" style="width:80px"></label>
+    <button class="go" id="sudoku-go" onclick="sudokuHolen()">Neues Sudoku</button>
   </div>
   <p class="error" id="sudoku-error"></p>
   <div id="sudoku-out"></div>
@@ -252,10 +254,19 @@ async function fadenHolen() {
 }
 
 async function sudokuHolen() {
-  $("sudoku-out").innerHTML = '<p class="stats">Rechnet …</p>'
-  const givens = await run("sudoku", () => w.sudokuStufe($("sudoku-stufe").value))
-  if (!givens) return ($("sudoku-out").innerHTML = "")
-  $("sudoku-out").innerHTML = `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben</p><div class="sudoku">${givens.map((g, i) =>
+  const stufe = $("sudoku-stufe").value
+  $("sudoku-go").disabled = true
+  $("sudoku-out").innerHTML = `<p class="stats">Rechnet ${stufe === "ultra" ? "15 Sekunden " : ""}…</p>`
+  const data = await run("sudoku", async () => {
+    if (stufe === "ultra") return w.sudokuUltra()
+    if (stufe !== "eigene") return { givens: w.sudokuStufe(stufe) }
+    return { givens: w.sudoku(Math.min(60, Math.max(17, Number($("sudoku-vorgaben").value) || 28))) }
+  })
+  $("sudoku-go").disabled = false
+  if (!data) return ($("sudoku-out").innerHTML = "")
+  const { givens } = data
+  const ultra = data.count ? ` · ${data.guesses} Rateschritte (härtestes von ${data.count})` : ""
+  $("sudoku-out").innerHTML = `<div class="card"><p>Stufe: <b>${w.sudokuMessen(givens)}</b> · ${givens.filter(Boolean).length} Vorgaben${ultra}</p><div class="sudoku">${givens.map((g, i) =>
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
 }
 

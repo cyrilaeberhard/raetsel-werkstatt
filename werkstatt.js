@@ -149,9 +149,11 @@ export function sudoku(target = 28) {
   return givens.map((d) => (d ? String(d) : ""))
 }
 
-/** True if the two simple rules fill the grid: one digit fits a cell; with `places`, also one cell fits a digit. */
-function loesbar(givens, places) {
-  const grid = givens.map(Number)
+/**
+ * Fills `grid` with the two simple rules: one digit fits a cell; with `places`, also one cell fits a digit.
+ * Returns the digits still possible per cell.
+ */
+function fillSimple(grid, places) {
   const units = [0, 1, 2].flatMap((kind) => Array.from({ length: 9 }, (_, n) => [...Array(81).keys()].filter((i) =>
     [Math.floor(i / 9), i % 9, Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3)][kind] === n)))
   for (;;) {
@@ -164,9 +166,42 @@ function loesbar(givens, places) {
         if (fits.length === 1) [cell, digit] = [fits[0], d]
       }
     }
-    if (cell < 0) return grid.every(Boolean)
+    if (cell < 0) return free
     grid[cell] = digit
   }
+}
+
+function loesbar(givens, places) {
+  const grid = givens.map(Number)
+  fillSimple(grid, places)
+  return grid.every(Boolean)
+}
+
+/** How many guesses are needed where the simple rules stop. 0 = none. */
+export function sudokuSchwere(givens) {
+  const guesses = (grid) => {
+    const free = fillSimple(grid, true)
+    let best = -1
+    for (let i = 0; i < 81; i++) if (!grid[i] && (best < 0 || free[i].length < free[best].length)) best = i
+    if (best < 0) return 0
+    return free[best].reduce((sum, d) => sum + 1 + guesses(grid.map((v, i) => (i === best ? d : v))), 0)
+  }
+  return guesses(givens.map(Number))
+}
+
+/** Generates for `ms` milliseconds and keeps the Sudoku that needs the most guesses. */
+export async function sudokuUltra(ms = 15000) {
+  const end = Date.now() + ms
+  let best = null
+  let count = 0
+  do {
+    const givens = sudoku(17) // 17 = remove everything that can be removed
+    const guesses = sudokuSchwere(givens)
+    count++
+    if (!best || guesses > best.guesses) best = { givens, guesses }
+    await new Promise((resolve) => setTimeout(resolve)) // keeps the page responsive
+  } while (Date.now() < end)
+  return { ...best, count }
 }
 
 export const sudokuMessen = (givens) => (loesbar(givens, false) ? "einfach" : loesbar(givens, true) ? "mittel" : "schwer")

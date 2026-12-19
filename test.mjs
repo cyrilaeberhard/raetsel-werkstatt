@@ -45,6 +45,10 @@ for (const stufe of ["einfach", "mittel", "schwer"]) {
   assert.equal(w.wortVorschlaege(5, stufe).length, 5)
   assert.equal(w.radStufe(w.radVorschlaege(1, 3.0, stufe)[0].words), stufe)
 }
+assert.equal(w.sudokuSchwere(w.sudokuStufe("mittel")), 0)
+const ultra = await w.sudokuUltra(500)
+assert.ok(ultra.guesses > 0 && ultra.count > 1)
+assert.equal(w.solve(ultra.givens.map(Number), 2), 1)
 w.setBlocked(["STERN", "HAUS*"])
 assert.ok(w.gesperrt("STERN") && w.gesperrt("HAUSE") && !w.gesperrt("MAUS"))
 w.setBlocked([])
