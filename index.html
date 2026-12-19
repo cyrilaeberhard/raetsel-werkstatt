@@ -22,6 +22,7 @@
   textarea { width: 100%; font-family: ui-monospace, monospace; }
   .normal { text-transform: none; }
   button.go, button.small { font: inherit; border: 0; border-radius: 6px; background: var(--ink); color: #fff; padding: 8px 16px; cursor: pointer; }
+  button.small:disabled { opacity: .4; text-decoration: line-through; }
   button.small { background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; }
   button:disabled { opacity: .5; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
@@ -200,6 +201,11 @@ function fadenZaehlen() {
   const n = w.upper($("faden-woerter").value).replace(/[^A-ZÄÖÜ]/g, "").length
   $("faden-count").textContent = n ? `${n} Buchstaben` + (n % 6 || n < 24 || n > 48 ? " (braucht 24, 30, 36, 42 oder 48)" : ` = ${n / 6} Reihen`) : ""
 }
+function sperren(button) {
+  const feld = $("faden-nicht")
+  feld.value = `${feld.value} ${button.textContent}`.trim()
+  button.disabled = true
+}
 async function fadenHolen() {
   $("faden-go").disabled = true
   $("faden-out").innerHTML = '<p class="stats">Sucht ein Feld, bis zu 15 Sekunden …</p>'
@@ -224,7 +230,9 @@ async function fadenHolen() {
     <div class="grid" style="grid-template-columns:repeat(${cols},44px)">${cells.map((c) => `<div class="cell" style="background:${c.color}">${esc(c.letter)}<sup>${c.step}</sup></div>`).join("")}</div>
     <table class="paths">${data.words.map((x, i) => `<tr><td><span class="chip" style="background:${COLORS[i % COLORS.length]}">${esc(x.word)}</span></td><td>${x.cells.map(at).join("  ")}</td></tr>`).join("")}</table>
     <p class="stats">Reihe/Spalte, beide ab 1. Das erste Wort ist der rote Faden.</p>
-    <p class="stats">Auch im Feld: ${data.auch.map(esc).join(" ") || "nichts"}. Passt eines zum Thema, oben bei «Darf nicht vorkommen» eintragen und neu bauen.</p></div>`
+    <p class="stats">Auch im Feld (passt eines zum Thema, anklicken und neu bauen):</p>
+    <p>${data.auch.map((x) => `<button class="small" onclick="sperren(this)">${esc(x)}</button>`).join(" ") || "nichts"}</p>
+    ${data.auch.length ? '<button class="go" onclick="fadenHolen()">Neu bauen ohne die angeklickten</button>' : ""}</div>`
 }
 
 async function sudokuHolen() {
@@ -244,7 +252,7 @@ async function gruppenHolen() {
     (data.rest.length ? `<p class="stats">Übrig: ${data.rest.map(esc).join(", ")}</p>` : "")
 }
 
-Object.assign(window, { tab, wortHolen, radHolen, radZaehlen, radDazu, fadenZaehlen, fadenHolen, sudokuHolen, gruppenHolen, sperreSpeichern })
+Object.assign(window, { tab, wortHolen, radHolen, radZaehlen, radDazu, fadenZaehlen, fadenHolen, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
 tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
 </script>
 </body>

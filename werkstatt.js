@@ -240,7 +240,11 @@ function aufDemFeld(letters, nb, own) {
     .map(({ w }) => w).sort(byGerman)
 }
 
+// How long to keep looking for a field with fewer extra words once one fits.
+const BESSER_MS = 4000
+
 /** Lays out the words; the thread (first word) runs edge to edge, each word fits only one way.
+ *  Of the fields found, returns the one with the fewest other words in it.
  *  `verboten`: words that must not be layable; parts of your own words are ignored, they always are. */
 export function roterFaden(thread, others, seconds = 15, verboten = []) {
   const own = [thread, ...others]
@@ -249,7 +253,8 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
   const rows = size / COLS
   const nb = neighbours(size)
   const all = new Set(nb.keys())
-  const deadline = Date.now() + seconds * 1000
+  let deadline = Date.now() + seconds * 1000
+  let best = null
   while (Date.now() < deadline) {
     const across = Math.random() < 0.5
     const start = across ? Math.floor(Math.random() * rows) * COLS : Math.floor(Math.random() * COLS)
@@ -264,11 +269,14 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
       const placed = fill(free, others, nb, Math.min(deadline, Date.now() + 3000), letters, [thread])
       if (placed && !tabu.some((v) => countPlacements(letters, v, nb))) {
         const words = [{ word: thread, cells: path }, ...others.map((w) => ({ word: w, cells: placed[w] }))]
-        return { words, auch: aufDemFeld(letters, nb, own) }
+        const auch = aufDemFeld(letters, nb, own)
+        if (!best) deadline = Math.min(deadline, Date.now() + BESSER_MS)
+        if (!best || auch.length < best.auch.length) best = { words, auch }
+        break
       }
     }
   }
-  return null
+  return best
 }
 
 // ---------- Vierergruppen ----------
