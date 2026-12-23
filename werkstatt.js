@@ -42,7 +42,12 @@ const WORT_STUFEN = {
   schwer: (e) => e.z >= 3.0 && e.z < 3.5 && (new Set(e.w).size < 5 || /[ÄÖÜJQXYVZ]/.test(e.w)),
 }
 
-export function wortVorschlaege(anzahl = 30, stufe = "mittel", ohne = []) {
+/** Without a level: a third of each level, in random order (one word per day). */
+export function wortVorschlaege(anzahl = 30, stufe = "", ohne = []) {
+  if (!stufe) {
+    const jeStufe = Object.keys(WORT_STUFEN).map((s) => wortVorschlaege(Math.ceil(anzahl / 3), s, ohne))
+    return shuffle(jeStufe.flat()).slice(0, anzahl)
+  }
   const used = new Set(ohne.map(upper))
   const pool = FUENFER.filter((e) => WORT_STUFEN[stufe](e) && !used.has(e.w) && !gesperrt(e.w)).map((e) => e.w)
   return shuffle(pool).slice(0, anzahl)

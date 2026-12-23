@@ -53,9 +53,9 @@
 <main>
 
 <section id="wort">
-  <p class="hint">Vorschläge für Wortraten. Schlechte Zeilen löschen, Rest kopieren und im Admin unter Wortraten › «Liste eintragen» einfügen (jede Zeile ein Tag).</p>
+  <p class="hint">Vorschläge für Wortraten, ein Wort pro Tag, einfache, mittlere und schwere gemischt. Schlechte Zeilen löschen, Rest kopieren und im Admin unter Wortraten › «Liste eintragen» einfügen (jede Zeile ein Tag).</p>
   <div class="row">
-    <label>Anzahl je Stufe <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
+    <label>Anzahl <input id="wort-anzahl" type="number" value="30" min="1" max="300" style="width:80px"></label>
     <button class="go" onclick="wortHolen()">Vorschläge</button>
   </div>
   <label>Schon benutzte Wörter (kommen nicht nochmal)<textarea id="wort-ohne" rows="2"></textarea></label>
@@ -182,11 +182,11 @@ sperreSpeichern()
 const STUFEN = { einfach: "Einfach", mittel: "Mittel", schwer: "Schwer" }
 
 async function wortHolen() {
-  const lists = await run("wort", () => Object.keys(STUFEN).map((stufe) =>
-    [stufe, w.wortVorschlaege(Number($("wort-anzahl").value) || 30, stufe, $("wort-ohne").value.split(/\s+/).filter(Boolean))]))
-  if (!lists) return
-  $("wort-out").innerHTML = lists.map(([stufe, words]) => `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${STUFEN[stufe]}: ${words.length} Wörter</h3>${copyButton("wort-liste-" + stufe)}</div>
-    <textarea id="wort-liste-${stufe}" rows="${Math.min(words.length, 10)}">${words.join("\n")}</textarea></div>`).join("")
+  const words = await run("wort", () =>
+    w.wortVorschlaege(Number($("wort-anzahl").value) || 30, "", $("wort-ohne").value.split(/\s+/).filter(Boolean)))
+  if (!words) return
+  $("wort-out").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 8px"><h3>${words.length} Wörter, Schwierigkeit gemischt</h3>${copyButton("wort-liste")}</div>
+    <textarea id="wort-liste" rows="${Math.min(words.length, 30)}">${words.join("\n")}</textarea></div>`
 }
 
 function radCard(r, i) {
