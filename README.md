@@ -16,6 +16,11 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 - Lokal ansehen: `python3 -m http.server` im Ordner, dann http://127.0.0.1:8000
 - Selbsttest: `node test.mjs`
 
+## Roter Faden automatisch
+
+«Thema vorschlagen» wählt eine Kategorie, dazu Wörter mit zusammen 24 bis 48 Buchstaben, und legt das Feld.
+Der Faden ist der Name der Kategorie in einem Wort (SCHWEIZERSEEN).
+
 ## Kategorien
 
 Reiter «Kategorien»: rund 3000 Gruppen (Oberbegriffe, «Vor/Nach X», Herkunft, Wortspiele, Allgemeinwissen …), aus dem deutschen

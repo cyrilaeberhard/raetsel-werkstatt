@@ -525,6 +525,52 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
   return null
 }
 
+const FADEN_ARTEN = ["Allgemeinwissen", "Oberbegriff", "Fachgebiet"]
+const FADEN_VERSUCH = 4 // seconds for one choice of words before trying another
+
+/** The thread a category gives: its name in one piece («Schweizer Seen» > SCHWEIZERSEEN), or "" if it is not fit for one. */
+export function fadenWort(k) {
+  const word = upper(k.name).replace(/[ ,-]/g, "")
+  return FADEN_ARTEN.includes(k.art) && word.length >= 5 && word.length <= 15 && isWord(word) ? word : ""
+}
+
+/** Random words that fill 4 to 8 rows together with the thread, large fields first, or null.
+ *  No word is part of another: it could be laid twice. A thread too short to cross the field gets fewer rows. */
+export function fadenAuswahl(thread, words) {
+  const usable = shuffle(words.filter((w) => w.length >= 4 && w.length <= 12 && isWord(w) && !gesperrt(w) && !thread.includes(w) && !w.includes(thread)))
+  const search = (from, left, chosen) => {
+    if (!left) return chosen.length >= 3 ? chosen : null
+    if (chosen.length === 8) return null
+    for (let i = from; i < usable.length; i++) {
+      const word = usable[i]
+      if (word.length > left || chosen.some((c) => c.includes(word) || word.includes(c))) continue
+      const done = search(i + 1, left - word.length, [...chosen, word])
+      if (done) return done
+    }
+    return null
+  }
+  for (const size of [...shuffle([36, 42, 48]), 30, 24]) {
+    const crosses = thread.length >= Math.min(COLS, size / COLS)
+    const chosen = crosses && size > thread.length ? search(0, size - thread.length, []) : null
+    if (chosen) return chosen
+  }
+  return null
+}
+
+/** A whole puzzle from a category: {theme, words, auch, nicht}, or null. Its unused words from four letters up (`nicht`) cannot be laid. */
+export function fadenAusKategorie(k, seconds = 15) {
+  const thread = fadenWort(k)
+  const deadline = Date.now() + seconds * 1000
+  while (thread && Date.now() < deadline) {
+    const others = fadenAuswahl(thread, k.words)
+    if (!others) return null
+    const nicht = k.words.filter((w) => w.length >= 4 && ![thread, ...others].some((o) => o.includes(w)))
+    const board = roterFaden(thread, others, Math.min(FADEN_VERSUCH, (deadline - Date.now()) / 1000), nicht)
+    if (board) return { theme: k.name, nicht, ...board }
+  }
+  return null
+}
+
 // ---------- Kategorien ----------
 
 /** kategorien.js as a list: {art, name, note, words}; note 3 = very good puzzle group, 2 = usable. */

@@ -78,10 +78,11 @@
 </section>
 
 <section id="faden">
-  <p class="hint">Zuerst den roten Faden, dann die Themenwörter, mit Leerschlag getrennt. Alle Buchstaben zusammen: 24, 30, 36, 42 oder 48. Im Admin die Reihen wählen, die Wörter in derselben Reihenfolge eintippen und jeden Buchstaben in der Reihenfolge der kleinen Zahlen anklicken.</p>
+  <p class="hint">«Thema vorschlagen» macht alles selbst: Thema, Wörter, Feld (ein bestimmtes Thema: im Reiter Kategorien). Oder eigene Wörter: zuerst den roten Faden, dann die Themenwörter, mit Leerschlag getrennt. Alle Buchstaben zusammen: 24, 30, 36, 42 oder 48. Im Admin die Reihen wählen, die Wörter in derselben Reihenfolge eintippen und jeden Buchstaben in der Reihenfolge der kleinen Zahlen anklicken.</p>
   <div class="row">
     <label style="flex:1">Wörter <input id="faden-woerter" placeholder="WINTERSACHEN STIEFEL MÜTZE MANTEL SOCKEN" oninput="fadenZaehlen()"></label>
     <button class="go" id="faden-go" onclick="fadenHolen()">Feld bauen</button>
+    <button class="go" id="faden-thema" onclick="fadenAuto()">Thema vorschlagen</button>
   </div>
   <div class="row"><label style="flex:1">Darf nicht vorkommen <input id="faden-nicht" placeholder="ETUI LEHRE"></label></div>
   <p class="stats" id="faden-count"></p>
@@ -241,10 +242,17 @@ function sperren(button) {
   feld.value = `${feld.value} ${button.textContent}`.trim()
   button.disabled = true
 }
-async function fadenHolen() {
-  $("faden-go").disabled = true
+/** Shows the field `build` returns; the form is off meanwhile. */
+async function fadenBauen(build) {
+  const knoepfe = ["faden-go", "faden-thema"]
+  knoepfe.forEach((id) => ($(id).disabled = true))
   $("faden-out").innerHTML = '<p class="stats">Sucht ein Feld, bis zu 15 Sekunden …</p>'
-  const data = await run("faden", () => {
+  const data = await run("faden", build)
+  knoepfe.forEach((id) => ($(id).disabled = false))
+  $("faden-out").innerHTML = data ? fadenCard(data) : ""
+}
+function fadenHolen() {
+  return fadenBauen(() => {
     const [thread, ...others] = w.upper($("faden-woerter").value).split(/\s+/).filter(Boolean)
     if (!thread) throw new Error("Bitte Wörter eingeben, zuerst den roten Faden.")
     const why = w.problem(thread, others)
@@ -253,14 +261,37 @@ async function fadenHolen() {
     if (!board) throw new Error("Kein Feld gefunden, in dem jedes Wort nur einmal passt. Andere Wörter oder nochmal versuchen.")
     return board
   })
-  $("faden-go").disabled = false
-  if (!data) return ($("faden-out").innerHTML = "")
+}
+
+let fadenKategorie = null // the last one used, for «Andere Wörter»
+/** Theme, words and field in one go: from the given category, or a random very good one. */
+function fadenAuto(kategorie) {
+  return fadenBauen(async () => {
+    const themen = kategorie ? [kategorie] : w.shuffle((await kategorienLaden()).filter((k) => k.note === 3 && w.fadenWort(k))).slice(0, 3)
+    for (const k of themen) {
+      const board = w.fadenAusKategorie(k, 15 / themen.length)
+      if (!board) continue
+      fadenKategorie = k
+      $("faden-woerter").value = board.words.map((x) => x.word).join(" ")
+      $("faden-nicht").value = board.nicht.join(" ")
+      fadenZaehlen()
+      return board
+    }
+    throw new Error("Aus diesen Wörtern liess sich kein Feld legen. Nochmal versuchen oder ein anderes Thema wählen.")
+  })
+}
+function fadenAusOffener() {
+  tab("faden")
+  fadenAuto(offen)
+}
+function fadenCard(data) {
   const cols = w.COLS
   const size = data.words.reduce((s, x) => s + x.cells.length, 0)
   const cells = Array(size)
   data.words.forEach((x, i) => x.cells.forEach((c, step) => (cells[c] = { letter: x.word[step], step: step + 1, color: COLORS[i % COLORS.length] })))
   const at = (c) => `${Math.floor(c / cols) + 1}/${(c % cols) + 1}`
-  $("faden-out").innerHTML = `<div class="card">
+  return `<div class="card">
+    ${data.theme ? `<h3>${esc(data.theme)}</h3><p><button class="small" onclick="fadenAuto(fadenKategorieLesen())">Andere Wörter zum Thema</button></p>` : ""}
     <p>Reihen: <b>${size / cols}</b> · <button class="small" onclick="fadenHolen()">Anderes Feld</button></p>
     <div class="grid" style="grid-template-columns:repeat(${cols},44px)">${cells.map((c) => `<div class="cell" style="background:${c.color}">${esc(c.letter)}<sup>${c.step}</sup></div>`).join("")}</div>
     <table class="paths">${data.words.map((x, i) => `<tr><td><span class="chip" style="background:${COLORS[i % COLORS.length]}">${esc(x.word)}</span></td><td>${x.cells.map(at).join("  ")}</td></tr>`).join("")}</table>
@@ -359,7 +390,8 @@ function kategorieMalen() {
   $("kategorie-offen").innerHTML = `<div class="card"><h3>${esc(offen.name)}</h3>
     <p class="stats">${esc(offen.art)} · ${offen.words.length} Wörter, typische und geläufige zuerst${offen.words.length > MAX_CHIPS ? `, die ersten ${MAX_CHIPS}` : ""}. Anklicken = weglassen.</p>
     <div class="chips">${offen.words.slice(0, MAX_CHIPS).map((x) => `<button class="chip" onclick="kategorieWeg(this)">${esc(x)}</button>`).join("")}</div>
-    <p><button class="small" onclick="kategorieInPool(this)" ${offen.words.length < 4 ? "disabled" : ""}>In den Vierergruppen-Pool (erste ${Math.min(POOL_WOERTER, offen.words.length)})</button></p></div>`
+    <p><button class="small" onclick="kategorieInPool(this)" ${offen.words.length < 4 ? "disabled" : ""}>In den Vierergruppen-Pool (erste ${Math.min(POOL_WOERTER, offen.words.length)})</button>
+    ${w.fadenWort(offen) ? '<button class="small" onclick="fadenAusOffener()">Roter Faden daraus</button>' : ""}</p></div>`
 }
 function kategorieInPool(button) {
   const line = `${offen.name}: ${offen.words.slice(0, POOL_WOERTER).join(", ")}`
@@ -371,7 +403,7 @@ function kategorieInPool(button) {
   button.disabled = true
 }
 
-Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
+Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, fadenAuto, fadenAusOffener, fadenKategorieLesen: () => fadenKategorie, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
 tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
 </script>
 </body>
