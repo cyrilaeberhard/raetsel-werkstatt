@@ -12,8 +12,25 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 - `daten.js`: Wörter mit Häufigkeit, erzeugt von `export.py` (nicht von Hand ändern).
 - Sperrliste auf der Seite gilt nur im eigenen Browser. Dauerhaft: in `sperrliste.txt` eintragen, dann
   `pip install wordfreq && python3 export.py`, committen, pushen.
+- `freiliste.txt`: deutsche Wörter, die der Englisch-Filter sonst sperrt (OLIVE, VETERAN).
 - Lokal ansehen: `python3 -m http.server` im Ordner, dann http://127.0.0.1:8000
 - Selbsttest: `node test.mjs`
+
+## Kategorien
+
+Reiter «Kategorien»: rund 3000 Gruppen (Oberbegriffe, «Vor/Nach X», Herkunft, Wortspiele, Allgemeinwissen …), aus dem deutschen
+Wiktionary, von einer KI geprüft und ergänzt. Neu bauen (etwa eine Minute):
+
+    curl -LO https://kaikki.org/dewiktionary/raw-wiktextract-data.jsonl.gz
+    python3 kategorien.py raw-wiktextract-data.jsonl.gz && python3 export.py
+
+- `auslese.tsv`: das Urteil zu jeder Kategorie (Note, gute und schlechte Wörter). Hier von Hand ändern oder eigene
+  Kategorien ergänzen, dann `kategorien.py` laufen lassen. Auf die Seite kommen nur Note 2 und 3.
+- `ungeprueft.tsv`: neue Kategorien, die nach einem frischen Datenabzug noch kein Urteil haben (nicht im Git).
+- `kategorien.js`: für die Webseite.
+- `woerter-kategorien.tsv`: alle 126'958 Wörter mit Grundform, Wortart und Kategorien (16 MB, nicht im Git).
+  `export.py` nimmt daraus die Grundformen, damit STAUNEST beim Buchstabenrad als Bonuswort erscheint.
+- `wiktionary.py`: liest den Datenabzug.
 
 ## Python-Version (nur Mac)
 
@@ -24,3 +41,4 @@ Alle Skripte gehen auch im Terminal, `python3 <skript>.py -h` zeigt die Optionen
 
 `woerter.txt`, `woerter5.txt`: Kopien der Wortlisten aus dem Blog (github.com/enz/german-wordlist, CC0-1.0).
 Häufigkeiten aus wordfreq (github.com/rspeer/wordfreq).
+`kategorien.js`: aus de.wiktionary.org über kaikki.org, bearbeitet, Lizenz CC BY-SA 4.0.

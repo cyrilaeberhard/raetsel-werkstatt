@@ -32,10 +32,18 @@ def _sperrliste() -> tuple[frozenset[str], tuple[str, ...]]:
     return frozenset(l for l in lines if not l.endswith("*")), tuple(l[:-1] for l in lines if l.endswith("*"))
 
 
+@cache
+def _freiliste() -> frozenset[str]:
+    lines = (HIER / "freiliste.txt").read_text(encoding="utf-8").splitlines()
+    return frozenset(upper(w) for l in lines if not l.startswith("#") for w in l.split())
+
+
 def gesperrt(word: str) -> bool:
-    """On sperrliste.txt, or clearly more English than German (GIRL, CASH, REVIEW)."""
+    """On sperrliste.txt, or clearly more English than German (GIRL, CASH, REVIEW) and not on freiliste.txt (OLIVE)."""
     exact, prefixes = _sperrliste()
-    return word in exact or word.startswith(prefixes) or zipf(word, "en") - zipf(word) >= 0.8
+    if word in exact or word.startswith(prefixes):
+        return True
+    return word not in _freiliste() and zipf(word, "en") - zipf(word) >= 0.8
 
 
 def gaengig(words, min_zipf: float) -> list[str]:

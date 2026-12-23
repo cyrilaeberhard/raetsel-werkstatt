@@ -525,6 +525,25 @@ export function roterFaden(thread, others, seconds = 15, verboten = []) {
   return null
 }
 
+// ---------- Kategorien ----------
+
+/** kategorien.js as a list: {art, name, note, words}; note 3 = very good puzzle group, 2 = usable. */
+export const kategorienLesen = (text) => text.split("\n").map((line) => {
+  const [art, name, note, words] = line.split("|")
+  return { art, name, note: Number(note), words: words.split(" ") }
+})
+
+/** Categories of one kind whose name contains the text or that hold exactly this word; names that start with it first, then the best. */
+export function kategorienSuchen(list, text = "", art = "") {
+  const query = upper(text)
+  const rank = (k) => {
+    const name = upper(k.name)
+    return name === query ? 0 : name.startsWith(query) ? 1 : k.words.includes(query) ? 2 : name.includes(query) ? 3 : 4
+  }
+  return list.filter((k) => !art || k.art === art).map((k) => ({ k, r: query ? rank(k) : 0 })).filter(({ r }) => r < 4)
+    .sort((a, b) => a.r - b.r || b.k.note - a.k.note || byGerman(a.k.name, b.k.name)).map(({ k }) => k)
+}
+
 // ---------- Vierergruppen ----------
 
 export function lesen(text) {
@@ -537,21 +556,28 @@ export function lesen(text) {
   })
 }
 
-/** Puzzles of four groups each (no group twice, no word twice in a puzzle), and the names left over. */
-export function zusammenstellen(text) {
+/** Four groups, taken from the front of the pool, each with at least four words that fit none of the others. */
+function vierGruppen(pool, alleWoerter) {
+  const eigene = (group, others) => group.words.filter((word) => !others.some((o) => o !== group && alleWoerter(o).has(word)))
+  let chosen = []
+  for (const group of pool) {
+    const next = [...chosen, group]
+    if (next.every((g) => eigene(g, next).length >= 4)) chosen = next
+    if (chosen.length === 4) return chosen.map((g) => ({ name: g.name, words: shuffle(eigene(g, chosen)).slice(0, 4) }))
+  }
+  return null
+}
+
+/** Puzzles of four groups each (no group twice), and the names left over. No word of a puzzle fits a second group,
+ *  as far as the pool and `kategorien` (groups of the same name there) know. */
+export function zusammenstellen(text, kategorien = []) {
   let pool = shuffle(lesen(text))
+  const bekannt = new Map(kategorien.map((k) => [k.name, k.words]))
+  const sets = new Map(pool.map((g) => [g, new Set([...g.words, ...(bekannt.get(g.name) ?? [])])]))
   const puzzles = []
-  while (pool.length >= 4) {
-    const groups = []
-    for (const group of pool) {
-      const taken = new Set(groups.flatMap((g) => g.words))
-      const free = group.words.filter((w) => !taken.has(w))
-      if (free.length >= 4) groups.push({ name: group.name, words: shuffle(free).slice(0, 4) })
-      if (groups.length === 4) break
-    }
-    if (groups.length < 4) break
-    pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
+  for (let groups; (groups = vierGruppen(pool, (g) => sets.get(g))); ) {
     puzzles.push(groups)
+    pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
   }
   return { puzzles, rest: pool.map((g) => g.name) }
 }

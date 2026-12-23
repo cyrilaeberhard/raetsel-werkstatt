@@ -31,4 +31,5 @@ for w in ohne["words"]:
 assert not rf.count_placements(feld, "ETUI", nb) and not rf.count_placements(feld, "RUTE", nb)
 assert rf.problem("ZU", ["KURZ"]) is not None
 assert gesperrt("NEGER") and gesperrt("HUREN") and gesperrt("GIRL") and not gesperrt("STERN")
+assert not gesperrt("OLIVE") and gesperrt("HOUSE")
 print("ok")
