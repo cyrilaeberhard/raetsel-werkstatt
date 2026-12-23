@@ -132,7 +132,9 @@
 
 </main>
 <script type="module">
-import * as w from "./werkstatt.js"
+// Browsers keep modules for minutes: ask the server first, or a new page runs with old modules after an update.
+await Promise.allSettled(["werkstatt.js", "daten.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
+const w = await import("./werkstatt.js")
 
 const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", gruppen: "Vierergruppen", kategorien: "Kategorien", sperre: "Sperrliste" }
 const COLORS = ["#f2b8a2", "#b9d7c4", "#c8c2e6", "#f3d98b", "#a9cfe0", "#e8b9cf", "#d6c7a8", "#bfe0a9", "#f0c6a0", "#b3c7e6", "#e3d0f0", "#cde3d8", "#f5c9c0", "#d9e3a6", "#c6dce8", "#ead2b6"]
