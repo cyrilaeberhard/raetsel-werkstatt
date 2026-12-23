@@ -1,5 +1,6 @@
 // All puzzle logic, used by index.html and test.mjs. Word data comes from daten.js (export.py).
 import { FUENF, LANG } from "./daten.js"
+import { HINWEISE } from "./hinweise.js"
 
 export const COLS = 6
 export const upper = (text) => text.trim().toLocaleUpperCase("de-CH").replace(/ß|ẞ/g, "SS")
@@ -557,7 +558,7 @@ export function fadenAuswahl(thread, words) {
   return null
 }
 
-/** A whole puzzle from a category: {theme, words, auch, nicht}, or null. Its unused words from four letters up (`nicht`) cannot be laid. */
+/** A whole puzzle from a category: {theme, hinweis, words, auch, nicht}, or null. Its unused words from four letters up (`nicht`) cannot be laid. */
 export function fadenAusKategorie(k, seconds = 15) {
   const thread = fadenWort(k)
   const deadline = Date.now() + seconds * 1000
@@ -566,7 +567,7 @@ export function fadenAusKategorie(k, seconds = 15) {
     if (!others) return null
     const nicht = k.words.filter((w) => w.length >= 4 && ![thread, ...others].some((o) => o.includes(w)))
     const board = roterFaden(thread, others, Math.min(FADEN_VERSUCH, (deadline - Date.now()) / 1000), nicht)
-    if (board) return { theme: k.name, nicht, ...board }
+    if (board) return { theme: k.name, hinweis: HINWEISE[k.name] ?? "", nicht, ...board }
   }
   return null
 }

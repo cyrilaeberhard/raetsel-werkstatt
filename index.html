@@ -78,12 +78,13 @@
 </section>
 
 <section id="faden">
-  <p class="hint">«Thema vorschlagen» macht alles selbst: Thema, Wörter, Feld (ein bestimmtes Thema: im Reiter Kategorien). Oder eigene Wörter: zuerst den roten Faden, dann die Themenwörter, mit Leerschlag getrennt. Alle Buchstaben zusammen: 24, 30, 36, 42 oder 48. Im Admin die Reihen wählen, die Wörter in derselben Reihenfolge eintippen und jeden Buchstaben in der Reihenfolge der kleinen Zahlen anklicken.</p>
+  <p class="hint">«Thema vorschlagen» macht alles selbst: Hinweis, Faden, Wörter, Feld (ein bestimmtes Thema: im Reiter Kategorien). Oder eigene Wörter: zuerst den roten Faden, dann die Themenwörter, mit Leerschlag getrennt. Alle Buchstaben zusammen: 24, 30, 36, 42 oder 48. Im Admin die Reihen wählen, die Wörter in derselben Reihenfolge eintippen und jeden Buchstaben in der Reihenfolge der kleinen Zahlen anklicken.</p>
   <div class="row">
     <label style="flex:1">Wörter <input id="faden-woerter" placeholder="WINTERSACHEN STIEFEL MÜTZE MANTEL SOCKEN" oninput="fadenZaehlen()"></label>
     <button class="go" id="faden-go" onclick="fadenHolen()">Feld bauen</button>
     <button class="go" id="faden-thema" onclick="fadenAuto()">Thema vorschlagen</button>
   </div>
+  <div class="row"><label style="flex:1">Hinweis (im Admin das Thema; verrät den Faden nicht) <input id="faden-hinweis" class="normal" placeholder="Zieh dich warm an!"></label></div>
   <div class="row"><label style="flex:1">Darf nicht vorkommen <input id="faden-nicht" placeholder="ETUI LEHRE"></label></div>
   <p class="stats" id="faden-count"></p>
   <p class="error" id="faden-error"></p>
@@ -133,7 +134,7 @@
 </main>
 <script type="module">
 // Browsers keep modules for minutes: ask the server first, or a new page runs with old modules after an update.
-await Promise.allSettled(["werkstatt.js", "daten.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
+await Promise.allSettled(["werkstatt.js", "daten.js", "hinweise.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
 const w = await import("./werkstatt.js")
 
 const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", gruppen: "Vierergruppen", kategorien: "Kategorien", sperre: "Sperrliste" }
@@ -277,6 +278,7 @@ function fadenAuto(kategorie) {
       fadenKategorie = k
       $("faden-woerter").value = board.words.map((x) => x.word).join(" ")
       $("faden-nicht").value = board.nicht.join(" ")
+      $("faden-hinweis").value = board.hinweis
       fadenZaehlen()
       return board
     }

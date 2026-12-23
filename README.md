@@ -20,6 +20,8 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 
 «Thema vorschlagen» wählt eine Kategorie, dazu Wörter mit zusammen 24 bis 48 Buchstaben, und legt das Feld.
 Der Faden ist der Name der Kategorie in einem Wort (SCHWEIZERSEEN).
+Wie bei «Strands» der NYT steht über dem Feld nur ein vager Hinweis («Stille Wasser»), der Faden löst ihn auf.
+Die Hinweise stehen in `hinweise.js`, einer pro Kategorie mit Note 3; bei den übrigen bleibt das Feld leer, dann selbst einen schreiben.
 
 ## Vierergruppen automatisch
 

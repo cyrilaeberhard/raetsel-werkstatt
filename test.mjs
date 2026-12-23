@@ -1,6 +1,7 @@
 // Self-check: node test.mjs
 import assert from "node:assert/strict"
 import * as w from "./werkstatt.js"
+import { HINWEISE } from "./hinweise.js"
 
 const givens = w.sudoku(28)
 assert.equal(w.solve(givens.map(Number), 2), 1, "Sudoku braucht genau eine Lösung")
@@ -78,6 +79,13 @@ assert.ok(w.kategorienSuchen(liste, "", "Vor …").find((k) => k.name === "Vor �
 assert.equal(w.lesen(liste.map((k) => `${k.name}: ${k.words.slice(0, 12).join(", ")}`).join("\n")).length, liste.length, "jede Kategorie passt in den Pool")
 assert.ok(w.rad("S", "TAUNEH").maybe.includes("STAUNEST"), "gebeugte Formen als Bonuswort")
 
+const themen = liste.filter((k) => k.note === 3 && w.fadenWort(k))
+for (const k of themen) {
+  const woerter = w.upper(HINWEISE[k.name] ?? "").split(/[^A-ZÄÖÜ]+/).filter(Boolean)
+  assert.ok(woerter.length, `Hinweis fehlt: ${k.name}`)
+  const verraten = [...k.words, ...w.upper(k.name).split(" ").filter((x) => x.length >= 4 && !["KANN", "EINEN"].includes(x))]
+  assert.deepEqual(woerter.filter((x) => verraten.includes(x)), [], `Hinweis verrät zu viel: ${k.name}`)
+}
 const seen = liste.find((k) => k.name === "Schweizer Seen")
 assert.equal(w.fadenWort(seen), "SCHWEIZERSEEN")
 assert.equal(w.fadenWort(liste.find((k) => k.name === "Vor «kohl»")), "")
