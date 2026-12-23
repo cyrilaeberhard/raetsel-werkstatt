@@ -21,6 +21,11 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 «Thema vorschlagen» wählt eine Kategorie, dazu Wörter mit zusammen 24 bis 48 Buchstaben, und legt das Feld.
 Der Faden ist der Name der Kategorie in einem Wort (SCHWEIZERSEEN).
 
+## Vierergruppen automatisch
+
+«Rätsel vorschlagen» stellt drei Rätsel aus den Kategorien mit Note 3 zusammen, höchstens zwei Gruppen einer Art pro Rätsel.
+Der eigene Pool bleibt unberührt.
+
 ## Kategorien
 
 Reiter «Kategorien»: rund 3000 Gruppen (Oberbegriffe, «Vor/Nach X», Herkunft, Wortspiele, Allgemeinwissen …), aus dem deutschen

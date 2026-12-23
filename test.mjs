@@ -89,4 +89,18 @@ const autoFeld = Array(auto.words.flatMap((x) => x.cells).length).fill("")
 for (const { word, cells: path } of auto.words) path.forEach((c, i) => (autoFeld[c] = word[i]))
 assert.ok(autoFeld.every(Boolean) && auto.words.every((x) => w.countPlacements(autoFeld, x.word) === 1))
 assert.ok(auto.nicht.every((x) => !w.countPlacements(autoFeld, x)), "übrige Themenwörter dürfen nicht im Feld liegen")
+
+w.setBlocked(["NASE"])
+for (let i = 0; i < 50; i++) {
+  const { puzzles: vorschlag } = w.gruppenVorschlaege(liste)
+  assert.equal(vorschlag.length, 3)
+  assert.equal(new Set(vorschlag.flat().map((g) => g.name)).size, 12, "keine Gruppe doppelt")
+  for (const groups of vorschlag) {
+    const quellen = groups.map((g) => liste.find((k) => k.note === 3 && k.name === g.name && g.words.every((x) => k.words.includes(x))))
+    assert.ok(groups.every((g) => g.words.length === 4 && !g.words.includes("NASE")))
+    assert.ok(groups.every((g, a) => quellen.every((k, b) => a === b || !g.words.some((x) => k.words.includes(x)))), "Wort passt in zweite Gruppe")
+    assert.ok(quellen.every((k) => quellen.filter((o) => o.art === k.art).length <= 2), "höchstens zwei Gruppen einer Art")
+  }
+}
+w.setBlocked([])
 console.log("ok")

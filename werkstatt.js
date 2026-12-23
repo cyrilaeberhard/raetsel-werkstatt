@@ -602,11 +602,13 @@ export function lesen(text) {
   })
 }
 
-/** Four groups, taken from the front of the pool, each with at least four words that fit none of the others. */
+/** Four groups, taken from the front of the pool, each with at least four words that fit none of the others.
+ *  At most two of one kind (`art`, only categories have one). */
 function vierGruppen(pool, alleWoerter) {
   const eigene = (group, others) => group.words.filter((word) => !others.some((o) => o !== group && alleWoerter(o).has(word)))
   let chosen = []
   for (const group of pool) {
+    if (group.art && chosen.filter((g) => g.art === group.art).length === 2) continue
     const next = [...chosen, group]
     if (next.every((g) => eigene(g, next).length >= 4)) chosen = next
     if (chosen.length === 4) return chosen.map((g) => ({ name: g.name, words: shuffle(eigene(g, chosen)).slice(0, 4) }))
@@ -626,4 +628,21 @@ export function zusammenstellen(text, kategorien = []) {
     pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
   }
   return { puzzles, rest: pool.map((g) => g.name) }
+}
+
+export const POOL_WOERTER = 12 // a category lists its typical words first; only these go into puzzles
+
+/** Whole puzzles from the very good categories, no group twice. No word fits a second group of its puzzle. */
+export function gruppenVorschlaege(kategorien, anzahl = 3) {
+  let pool = shuffle(kategorien.filter((k) => k.note === 3)).map((k) => ({
+    ...k, alle: new Set(k.words), words: k.words.filter((word) => !gesperrt(word)).slice(0, POOL_WOERTER),
+  }))
+  const puzzles = []
+  while (puzzles.length < anzahl) {
+    const groups = vierGruppen(pool, (g) => g.alle)
+    if (!groups) break
+    puzzles.push(groups)
+    pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
+  }
+  return { puzzles, rest: [] }
 }

@@ -102,9 +102,10 @@
 </section>
 
 <section id="gruppen">
-  <p class="hint">Dein Pool: eine Gruppe pro Zeile, «Name: Wort, Wort, Wort, Wort», gern mehr als vier Wörter. Daraus werden Rätsel mit je vier Gruppen, keine Gruppe doppelt, kein Wort, das in eine zweite Gruppe passt (soweit Pool und Kategorien es wissen). Der Pool bleibt im Browser gespeichert.</p>
+  <p class="hint">«Rätsel vorschlagen» macht alles selbst: drei Rätsel aus den besten Kategorien. Oder dein eigener Pool: eine Gruppe pro Zeile, «Name: Wort, Wort, Wort, Wort», gern mehr als vier Wörter. Daraus werden Rätsel mit je vier Gruppen, keine Gruppe doppelt, kein Wort, das in eine zweite Gruppe passt (soweit Pool und Kategorien es wissen). Der Pool bleibt im Browser gespeichert.</p>
   <textarea id="gruppen-text" class="normal" rows="10" placeholder="Schachfiguren: Turm, Läufer, Springer, Dame, König&#10;Vor «schuh»: Hand, Turn, Schnee, Roll, Haus" oninput="localStorage.gruppen = this.value"></textarea>
-  <div class="row" style="margin-top:10px"><button class="go" onclick="gruppenHolen()">Rätsel zusammenstellen</button></div>
+  <div class="row" style="margin-top:10px"><button class="go" onclick="gruppenHolen()">Rätsel zusammenstellen</button>
+    <button class="go" onclick="gruppenAuto()">Rätsel vorschlagen</button></div>
   <p class="error" id="gruppen-error"></p>
   <div id="gruppen-out"></div>
 </section>
@@ -338,8 +339,10 @@ function sudokuCard(data) {
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
 }
 
-async function gruppenHolen() {
-  const data = await run("gruppen", async () => w.zusammenstellen($("gruppen-text").value, (await kategorienLaden())))
+const gruppenHolen = () => gruppenZeigen(async () => w.zusammenstellen($("gruppen-text").value, await kategorienLaden()))
+const gruppenAuto = () => gruppenZeigen(async () => w.gruppenVorschlaege(await kategorienLaden()))
+async function gruppenZeigen(build) {
+  const data = await run("gruppen", build)
   if (!data) return
   $("gruppen-out").innerHTML = (data.puzzles.length ? "" : '<p class="stats">Zu wenig Gruppen für ein Rätsel (es braucht vier, die sich nicht in die Quere kommen).</p>') +
     data.puzzles.map((groups, n) => `<div class="card"><h3>Rätsel ${n + 1}</h3>${groups.map((g) =>
@@ -351,7 +354,6 @@ let kategorien = null // loaded when first needed
 let treffer = []
 let offen = null
 const MAX_CHIPS = 300
-const POOL_WOERTER = 12
 
 async function kategorienLaden() {
   const { KATEGORIEN } = await import("./kategorien.js")
@@ -390,11 +392,11 @@ function kategorieMalen() {
   $("kategorie-offen").innerHTML = `<div class="card"><h3>${esc(offen.name)}</h3>
     <p class="stats">${esc(offen.art)} · ${offen.words.length} Wörter, typische und geläufige zuerst${offen.words.length > MAX_CHIPS ? `, die ersten ${MAX_CHIPS}` : ""}. Anklicken = weglassen.</p>
     <div class="chips">${offen.words.slice(0, MAX_CHIPS).map((x) => `<button class="chip" onclick="kategorieWeg(this)">${esc(x)}</button>`).join("")}</div>
-    <p><button class="small" onclick="kategorieInPool(this)" ${offen.words.length < 4 ? "disabled" : ""}>In den Vierergruppen-Pool (erste ${Math.min(POOL_WOERTER, offen.words.length)})</button>
+    <p><button class="small" onclick="kategorieInPool(this)" ${offen.words.length < 4 ? "disabled" : ""}>In den Vierergruppen-Pool (erste ${Math.min(w.POOL_WOERTER, offen.words.length)})</button>
     ${w.fadenWort(offen) ? '<button class="small" onclick="fadenAusOffener()">Roter Faden daraus</button>' : ""}</p></div>`
 }
 function kategorieInPool(button) {
-  const line = `${offen.name}: ${offen.words.slice(0, POOL_WOERTER).join(", ")}`
+  const line = `${offen.name}: ${offen.words.slice(0, w.POOL_WOERTER).join(", ")}`
   const feld = $("gruppen-text")
   feld.value = [feld.value.trimEnd(), line].filter(Boolean).join("\n")
   localStorage.gruppen = feld.value
@@ -403,7 +405,7 @@ function kategorieInPool(button) {
   button.disabled = true
 }
 
-Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, fadenAuto, fadenAusOffener, fadenKategorieLesen: () => fadenKategorie, sperren, sudokuHolen, gruppenHolen, sperreSpeichern })
+Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, fadenAuto, fadenAusOffener, fadenKategorieLesen: () => fadenKategorie, sperren, sudokuHolen, gruppenHolen, gruppenAuto, sperreSpeichern })
 tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
 </script>
 </body>
