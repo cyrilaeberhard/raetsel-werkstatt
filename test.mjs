@@ -99,7 +99,7 @@ for (let i = 0; i < 50; i++) {
     const quellen = groups.map((g) => liste.find((k) => k.note === 3 && k.name === g.name && g.words.every((x) => k.words.includes(x))))
     assert.ok(groups.every((g) => g.words.length === 4 && !g.words.includes("NASE")))
     assert.ok(groups.every((g, a) => quellen.every((k, b) => a === b || !g.words.some((x) => k.words.includes(x)))), "Wort passt in zweite Gruppe")
-    assert.ok(quellen.every((k) => quellen.filter((o) => o.art === k.art).length <= 2), "höchstens zwei Gruppen einer Art")
+    assert.deepEqual(groups.map((g) => g.sorte), ["Wissen", "Synonyme", "Doppelsinn", "Wortspiel"], "je eine Gruppe, leicht bis knifflig")
   }
 }
 w.setBlocked([])

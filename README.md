@@ -23,12 +23,14 @@ Der Faden ist der Name der Kategorie in einem Wort (SCHWEIZERSEEN).
 
 ## Vierergruppen automatisch
 
-«Rätsel vorschlagen» stellt drei Rätsel aus den Kategorien mit Note 3 zusammen, höchstens zwei Gruppen einer Art pro Rätsel.
+«Rätsel vorschlagen» stellt drei Rätsel aus den Kategorien mit Note 3 zusammen, gemischt wie bei der NYT:
+je eine Gruppe Wissen, Synonyme, Doppelsinn («Kann man knacken») und Wortspiel («Vor …»), von leicht bis knifflig.
+Note 2 heisst: nur im Reiter Kategorien, nicht in den Vorschlägen.
 Der eigene Pool bleibt unberührt.
 
 ## Kategorien
 
-Reiter «Kategorien»: rund 3000 Gruppen (Oberbegriffe, «Vor/Nach X», Herkunft, Wortspiele, Allgemeinwissen …), aus dem deutschen
+Reiter «Kategorien»: rund 3500 Gruppen (Oberbegriffe, um die Ecke gedachte, «Vor/Nach X», Herkunft, Wortspiele, Allgemeinwissen …), aus dem deutschen
 Wiktionary, von einer KI geprüft und ergänzt. Neu bauen (etwa eine Minute):
 
     curl -LO https://kaikki.org/dewiktionary/raw-wiktextract-data.jsonl.gz
