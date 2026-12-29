@@ -42,6 +42,10 @@
   .sudoku .alt { background: var(--paper); }
   .stats { color: var(--soft); font-size: 13px; }
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .kreuz { display: inline-grid; gap: 0; border: 2px solid var(--ink); }
+  .kreuz div { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); font: 15px Georgia, serif; position: relative; background: #fff; }
+  .kreuz .schwarz { background: var(--ink); }
+  .kreuz sup { position: absolute; left: 2px; top: 1px; font: 8px system-ui; line-height: 1; }
   @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -102,6 +106,16 @@
   <div id="sudoku-out"></div>
 </section>
 
+<section id="kreuz">
+  <p class="hint">Kreuzworträtsel mit zufälligen Wörtern und schwarzen Feldern. Die Anzahl Wörter wählst du, die Hinweise schreibst du selbst.</p>
+  <div class="row">
+    <label>Wörter <input id="kreuz-anzahl" type="number" value="12" min="4" max="30" style="width:80px"></label>
+    <button class="go" onclick="kreuzHolen()">Neues Kreuzworträtsel</button>
+  </div>
+  <p class="error" id="kreuz-error"></p>
+  <div id="kreuz-out"></div>
+</section>
+
 <section id="gruppen">
   <p class="hint">«Rätsel vorschlagen» macht alles selbst: drei Rätsel aus den besten Kategorien. Oder dein eigener Pool: eine Gruppe pro Zeile, «Name: Wort, Wort, Wort, Wort», gern mehr als vier Wörter. Daraus werden Rätsel mit je vier Gruppen, keine Gruppe doppelt, kein Wort, das in eine zweite Gruppe passt (soweit Pool und Kategorien es wissen). Der Pool bleibt im Browser gespeichert.</p>
   <textarea id="gruppen-text" class="normal" rows="10" placeholder="Schachfiguren: Turm, Läufer, Springer, Dame, König&#10;Vor «schuh»: Hand, Turn, Schnee, Roll, Haus" oninput="localStorage.gruppen = this.value"></textarea>
@@ -137,7 +151,7 @@
 await Promise.allSettled(["werkstatt.js", "daten.js", "hinweise.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
 const w = await import("./werkstatt.js")
 
-const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", gruppen: "Vierergruppen", kategorien: "Kategorien", sperre: "Sperrliste" }
+const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", kreuz: "Kreuzworträtsel", gruppen: "Vierergruppen", kategorien: "Kategorien", sperre: "Sperrliste" }
 const COLORS = ["#f2b8a2", "#b9d7c4", "#c8c2e6", "#f3d98b", "#a9cfe0", "#e8b9cf", "#d6c7a8", "#bfe0a9", "#f0c6a0", "#b3c7e6", "#e3d0f0", "#cde3d8", "#f5c9c0", "#d9e3a6", "#c6dce8", "#ead2b6"]
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
@@ -343,6 +357,45 @@ function sudokuCard(data) {
     `<div class="${(Math.floor(i / 27) + Math.floor((i % 9) / 3)) % 2 ? "alt" : ""}">${g}</div>`).join("")}</div></div>`
 }
 
+let kreuzDaten = null
+async function kreuzHolen() {
+  $("kreuz-out").innerHTML = '<p class="stats">Sucht, bis zu 5 Sekunden …</p>'
+  const data = await run("kreuz", () => {
+    const result = w.kreuzwort(Number($("kreuz-anzahl").value) || 12)
+    if (!result) throw new Error("Kein Kreuzworträtsel gefunden. Nochmal versuchen oder weniger Wörter wählen.")
+    return result
+  })
+  if (!data) return ($("kreuz-out").innerHTML = "")
+  kreuzDaten = data
+  $("kreuz-out").innerHTML = kreuzCard(data)
+}
+function kreuzCard(data) {
+  const { grid, nums, across, down, rows, cols } = data
+  const zellen = []
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (grid[r][c] === null) { zellen.push('<div class="schwarz"></div>'); continue }
+    const num = nums[r][c] ? `<sup>${nums[r][c]}</sup>` : ""
+    zellen.push(`<div>${num}${esc(grid[r][c])}</div>`)
+  }
+  const liste = (titel, items) => `<div><h4 style="margin:0 0 6px">${titel}</h4>${items.map((e) =>
+    `<div style="margin-bottom:4px"><b>${e.num}.</b> ${esc(e.word)} <input class="normal kreuz-hint" placeholder="Hinweis" style="width:200px"></div>`).join("")}</div>`
+  return `<div class="card"><h3>${across.length + down.length} Wörter, ${rows} × ${cols}</h3>
+    <div class="kreuz" style="grid-template-columns:repeat(${cols},32px)">${zellen.join("")}</div>
+    <div class="split" style="margin-top:16px">${liste("Waagerecht", across)}${liste("Senkrecht", down)}</div>
+    <button class="small" style="margin-top:12px" onclick="kreuzKopieren(this)">Kopieren</button></div>`
+}
+function kreuzKopieren(btn) {
+  if (!kreuzDaten) return
+  const hints = [...document.querySelectorAll(".kreuz-hint")]
+  let idx = 0
+  const lines = ["Waagerecht:"]
+  for (const e of kreuzDaten.across) lines.push(`${e.num}. ${e.word} — ${hints[idx++]?.value || "…"}`)
+  lines.push("", "Senkrecht:")
+  for (const e of kreuzDaten.down) lines.push(`${e.num}. ${e.word} — ${hints[idx++]?.value || "…"}`)
+  navigator.clipboard.writeText(lines.join("\n"))
+  btn.textContent = "Kopiert"
+}
+
 const gruppenHolen = () => gruppenZeigen(async () => w.zusammenstellen($("gruppen-text").value, await kategorienLaden()))
 const gruppenAuto = () => gruppenZeigen(async () => w.gruppenVorschlaege(await kategorienLaden()))
 async function gruppenZeigen(build) {
@@ -409,7 +462,7 @@ function kategorieInPool(button) {
   button.disabled = true
 }
 
-Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, fadenAuto, fadenAusOffener, fadenKategorieLesen: () => fadenKategorie, sperren, sudokuHolen, gruppenHolen, gruppenAuto, sperreSpeichern })
+Object.assign(window, { tab, kategorienZeigen, kategorieOeffnen, kategorienZufall, kategorieWeg, kategorieInPool, wortHolen, radHolen, radZaehlen, radSchieben, fadenZaehlen, fadenHolen, fadenAuto, fadenAusOffener, fadenKategorieLesen: () => fadenKategorie, sperren, sudokuHolen, kreuzHolen, kreuzKopieren, gruppenHolen, gruppenAuto, sperreSpeichern })
 tab(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "wort")
 </script>
 </body>
