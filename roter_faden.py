@@ -114,7 +114,7 @@ def auch_drin(letters: list[str], nb, words: list[str]) -> list[str]:
     """Common words that can be laid too, so you can spot ones that fit the theme."""
     pairs = {letters[a] + letters[b] for a in range(len(letters)) for b in nb[a]}
     found = [
-        w for w in woerter("woerter")
+        w for w in woerter()
         if not any(w in own for own in words) and all(w[i : i + 2] in pairs for i in range(len(w) - 1))
         and count_placements(letters, w, nb)
     ]

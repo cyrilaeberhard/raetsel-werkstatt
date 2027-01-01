@@ -3,7 +3,8 @@ import random
 
 import roter_faden as rf
 import sudoku
-from gemeinsam import gesperrt
+import wortschatz as ws
+from gemeinsam import eher_name, gesperrt, wortschatz
 
 rng = random.Random(1)
 
@@ -32,4 +33,14 @@ assert not rf.count_placements(feld, "ETUI", nb) and not rf.count_placements(fel
 assert rf.problem("ZU", ["KURZ"]) is not None
 assert gesperrt("NEGER") and gesperrt("HUREN") and gesperrt("GIRL") and not gesperrt("STERN")
 assert not gesperrt("OLIVE") and gesperrt("HOUSE")
+
+# The list itself: real words, loanwords from French, inflected forms; no invented words, names, abbreviations, wrong forms
+for w in "COURAGE TROTTOIR COIFFEUR VELO BILLETT NIVEAU MILIEU STAUNEST RÜGENDEN STRASSE WARZEN ZURECHT LÖSCHUNG GRÖSSTEN NIMM HILF HOF AAS KONVENT".split():
+    assert w in wortschatz(), f"{w} fehlt"
+for w in "UMZÖG ÄDRIGST KNORZERN FEET WRIGHT FIREFOX BERLIN CHINA ROBERT FIFA HEGELS HÄTT FÄND NEHM HELF VERGESS ULM".split():
+    assert w not in wortschatz(), f"{w} gehört nicht hinein"
+assert "HANS" in eher_name() and "HOF" not in eher_name()
+assert not ws.zaehlt("X", "G", set()) and not ws.zaehlt("X", "GH", set()) and not ws.zaehlt("X", "OG", set())
+assert ws.zaehlt("X", "WG", set()) and ws.zaehlt("X", "WE", set()) and not ws.zaehlt("WARE", "WEG", {"tabu"})
+assert ws.adjektivform("RÜGENDEN", {"RÜGEND"}) == "RÜGEND" and not ws.adjektivform("UMZÖG", {"UMZ"})
 print("ok")

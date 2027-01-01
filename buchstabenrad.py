@@ -16,7 +16,7 @@ from gemeinsam import gaengig, gesperrt, spalten, upper, woerter, zipf
 
 @cache
 def alle() -> tuple[str, ...]:
-    return tuple(woerter("woerter"))
+    return tuple(woerter())
 
 
 def passend(center: str, letters: str) -> list[str]:

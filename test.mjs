@@ -2,7 +2,11 @@
 import assert from "node:assert/strict"
 import * as w from "./werkstatt.js"
 import { HINWEISE } from "./hinweise.js"
-import { kreuzwort, themaWoerter } from "./kreuz.js"
+import { readFileSync } from "node:fs"
+import { DREI, kreuzwort, themaWoerter } from "./kreuz.js"
+
+const wortschatz = new Set(readFileSync(new URL("wortschatz.tsv", import.meta.url), "utf8").split("\n").slice(1).map((l) => l.split("\t")[0]))
+assert.deepEqual([...DREI, ...w.LANGE.map((e) => e.w), ...w.wortVorschlaege(9999)].filter((x) => !wortschatz.has(x)), [], "nur geprüfte Wörter")
 
 const givens = w.sudoku(28)
 assert.equal(w.solve(givens.map(Number), 2), 1, "Sudoku braucht genau eine Lösung")

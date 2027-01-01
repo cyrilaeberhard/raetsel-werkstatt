@@ -2,3 +2,4 @@ __pycache__/
 woerter-kategorien.tsv
 ungeprueft.tsv
 *.jsonl.gz
+aussortiert.tsv

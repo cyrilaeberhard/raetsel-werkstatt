@@ -10,10 +10,25 @@ def upper(text: str) -> str:
     return text.strip().upper().replace("ß", "SS").replace("ẞ", "SS")
 
 
-def woerter(name: str) -> list[str]:
-    """woerter.txt (4 to 8 letters) or woerter5.txt (5 letters): copies of the blog's lists
-    (src/lib/spiele/woerter*.ts, from github.com/enz/german-wordlist, CC0-1.0)."""
-    return (HIER / f"{name}.txt").read_text(encoding="utf-8").split()
+@cache
+def wortschatz() -> dict[str, list[str]]:
+    """Every checked word (3 to 8 letters) with its base forms, from wortschatz.tsv (made by wortschatz.py)."""
+    return {wort: [upper(b) for b in basis.split()] for wort, _, basis in _zeilen()}
+
+
+def _zeilen() -> list[list[str]]:
+    return [l.split("\t") for l in (HIER / "wortschatz.tsv").read_text(encoding="utf-8").splitlines()[1:]]
+
+
+@cache
+def eher_name() -> frozenset[str]:
+    """Words that are also a name and that only one dictionary has as a word (HANS): no solutions."""
+    return frozenset(wort for wort, quellen, _ in _zeilen() if "N" in quellen and len(set(quellen) & set("WEA")) < 2)
+
+
+def woerter(kurz: int = 4, lang: int = 8) -> list[str]:
+    """The checked words with this many letters."""
+    return [w for w in wortschatz() if kurz <= len(w) <= lang]
 
 
 @cache
@@ -48,7 +63,7 @@ def gesperrt(word: str) -> bool:
 
 def gaengig(words, min_zipf: float) -> list[str]:
     """The words common enough and not blocked."""
-    return [w for w in words if zipf(w) >= min_zipf and not gesperrt(w)]
+    return [w for w in words if zipf(w) >= min_zipf and not gesperrt(w) and w not in eher_name()]
 
 
 def spalten(words: list[str], breite: int = 6) -> str:
