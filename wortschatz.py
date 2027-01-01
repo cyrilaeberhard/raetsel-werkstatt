@@ -1,4 +1,4 @@
-"""Builds wortschatz.tsv: German words (3 to 8 letters) that can be looked up in a dictionary and that a second source confirms.
+"""Builds wortschatz.tsv: German words (3 to 8 letters, longer ones if they fit a letter wheel) that can be looked up in a dictionary and that a second source confirms.
 
     python3 wortschatz.py <folder>      # the folder holds the files below; README.md says where they come from
 
@@ -11,7 +11,8 @@
 
 A word counts if two dictionaries have it, or one and the word list G, or W or E and the spell checker H.
 Words in wortschatz-extra.txt (X) always count. OpenThesaurus alone needs both G and H: it also has made-up compounds. Names, abbreviations and old spellings never count.
-wortschatz.tsv has the sources and base forms of every word; N there: also a name.
+wortschatz.tsv has the sources and base forms of every word; N there: also a name. Column «art»: what it is as a base form
+(n noun, v verb, a adjective), or r for a form hardly used alone: only an imperative, a subjunctive or a dative with E (BELL, STÜNDE, WALDE).
 aussortiert.tsv has the words of G that do not count.
 Needs: pip install chunspell pypdf
 """
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from gemeinsam import HIER, upper
 
-WORT = re.compile(r"[A-ZÄÖÜ]{3,8}")
+WORT = re.compile(r"[A-ZÄÖÜ]{3,15}")
 NACHSCHLAGEN = frozenset("WEAO")
 TEILE = {"prefix", "suffix", "affix", "character", "interfix", "circumfix", "infix", "proverb", "symbol", "combining_form"}
 NAMEN = {"Toponym", "Vorname", "Vorname m", "Vorname f", "Eigenname", "Eigenname m", "Eigenname f", "Eigenname n",
@@ -37,8 +38,14 @@ FALL = {"nominative", "genitive", "dative", "accusative", "singular", "plural"}
 VERALTET = {"obsolete", "archaic", "misspelling", "abbreviation", "initialism", "acronym", "dated-spelling", "nonstandard", "proscribed"}
 # Verbs with I in the imperative: NIMM, not NEHM. Colloquial stems of these are in the sources, but not correct.
 STARK = re.compile(r"(?:nehm|helf|werf|brech|(?:^|[^m])ess|geb|les|seh|sprech|sterb|treff|tret|werb|derb|mess|stech|stehl|fehl|berg|gelt|schelt|dresch|fecht|flecht)en$")
+WORTART = {"noun": "n", "verb": "v", "adj": "a"}
 MUNDART = {"colloquial", "regional", "dialectal"}  # variants such as NEHM for NIMM
 ENDUNGEN = re.compile(r"(?:ST|EST)?E[NMRS]?$|ERE[NMRS]?$")
+
+
+def passt(word: str) -> bool:
+    """3 to 8 letters, or up to 15 with at most seven different ones, which a letter wheel has (VOLLEYBALL)."""
+    return bool(WORT.fullmatch(word)) and (len(word) <= 8 or len(set(word)) <= 7)
 
 
 def zeilen(path: Path):
@@ -77,10 +84,11 @@ def beugungen(d: dict):
             yield upper(form)
 
 
-def wiktionary(path: Path) -> tuple[dict[str, set[str]], set[str], dict[str, set[str]]]:
-    """Base forms for every word, the adjectives and participles, and what else a spelling is (name, abk, alt …)."""
+def wiktionary(path: Path) -> tuple[dict[str, set[str]], set[str], dict[str, set[str]], dict[str, set[str]]]:
+    """Base forms for every word, the adjectives and participles, what else a spelling is (name, abk, alt …), and its parts of speech."""
     seiten: dict[str, str] = {}  # page > what its first entry is; a surname only if nothing else
     formen, tabelle, arten, adjektive = defaultdict(set), defaultdict(set), defaultdict(set), set()
+    wortarten = defaultdict(set)
     for d in zeilen(path):
         wort, kind = d["word"], art(d)
         arten[upper(wort)].add(kind)
@@ -92,13 +100,14 @@ def wiktionary(path: Path) -> tuple[dict[str, set[str]], set[str], dict[str, set
         if kind == "form":
             formen[wort].update(f["word"] for s in d["senses"] for f in s.get("form_of", []))
         elif kind == "ok":
+            wortarten[upper(wort)].update(WORTART.get(d.get("pos"), ""))
             for form in beugungen(d):
-                if WORT.fullmatch(form):
+                if passt(form):
                     tabelle[form].add(wort)
     basis, erste = defaultdict(set), defaultdict(set)
     for wort, kind in list(seiten.items()):
         gross = upper(wort)
-        if not WORT.fullmatch(gross):
+        if not passt(gross):
             continue
         # Form of a word (WARZEN, even if a town comes first), or of a form of one (GRÖSSTEN > größte > groß)
         lemmas = {l for l in formen[wort] if seiten.get(l) == "ok" or any(seiten.get(x) == "ok" for x in formen[l] - {l, wort})}
@@ -110,23 +119,36 @@ def wiktionary(path: Path) -> tuple[dict[str, set[str]], set[str], dict[str, set
         basis[form].update(l for l in lemmas if seiten[l] == "ok")
     # First of all a name, an abbreviation …: CHINA also is a bark, but nobody thinks of it.
     nur = {w: {"tabu"} for w, kinds in erste.items() if kinds <= {"name", "nachname", "abk", "teil", "alt"}}
-    return {w: b for w, b in basis.items() if b}, adjektive, {**arten, **nur}
+    return {w: b for w, b in basis.items() if b}, adjektive, {**arten, **nur}, wortarten
 
 
-def wiktionary_englisch(path: Path) -> tuple[dict[str, set[str]], set[str]]:
-    """Words and forms with a German entry in the English Wiktionary, with their base forms; and its names."""
-    found, namen = defaultdict(set), set()
+def randform(wort: str, pos: str, sense: dict) -> bool:
+    """Whether this meaning is only an imperative, a subjunctive or a dative with E."""
+    tags = set(sense.get("tags", []))
+    if not sense.get("form_of"):
+        return False
+    if pos == "verb":
+        return bool(tags & {"imperative", "subjunctive", "subjunctive-i", "subjunctive-ii"} or tags >= {"colloquial", "first-person"})
+    return pos == "noun" and "dative" in tags and "plural" not in tags and wort.endswith("e")
+
+
+def wiktionary_englisch(path: Path) -> tuple[dict[str, set[str]], set[str], set[str], dict[str, set[str]]]:
+    """Words and forms with a German entry in the English Wiktionary, with their base forms; its names; the forms hardly used alone; and the parts of speech."""
+    found, namen, sonst, rand, wortarten = defaultdict(set), set(), set(), set(), defaultdict(set)
     for d in zeilen(path):
         gross = upper(d["word"])
         if d.get("pos") == "name":
             namen.add(gross)
-        if not WORT.fullmatch(gross) or d.get("pos") in TEILE | {"name", "abbrev"}:
+        if not passt(gross) or d.get("pos") in TEILE | {"name", "abbrev"}:
             continue
         for s in d.get("senses", []):
             tags = set(s.get("tags", []))
             if not VERALTET & tags and not (s.get("alt_of") and tags & MUNDART):
                 found[gross].update([f["word"] for f in s.get("form_of", [])] or [d["word"]])
-    return {w: b for w, b in found.items() if b}, namen
+                (rand if randform(d["word"], d.get("pos"), s) else sonst).add(gross)
+                if not s.get("form_of"):
+                    wortarten[gross].update(WORTART.get(d.get("pos"), ""))
+    return {w: b for w, b in found.items() if b}, namen, rand - sonst, wortarten
 
 
 def regelwerk(path: Path) -> set[str]:
@@ -146,7 +168,7 @@ def openthesaurus(path: Path) -> set[str]:
         for term in [] if line.startswith("#") else line.split(";"):
             if not re.search(r"\([^)]*(?:engl|veraltet|Eigenname|Abkürzung)", term):
                 found.add(upper(re.sub(r"\([^)]*\)", "", term)))
-    return {w for w in found if WORT.fullmatch(w)}
+    return {w for w in found if passt(w)}
 
 
 def hunspell_kennt(folder: Path, words: set[str]) -> set[str]:
@@ -189,14 +211,14 @@ def zaehlt(word: str, quellen: str, arten: set[str]) -> bool:
     return len(q & NACHSCHLAGEN) >= 2 or bool(q & set("WEA")) and "G" in q or bool(q & set("WE")) and "H" in q or q >= set("OGH")
 
 
-def belege(folder: Path) -> dict[str, tuple[str, tuple[str, ...], bool]]:
-    """For every word: its sources as letters, its base forms, and whether it counts."""
-    w, adjektive, arten = wiktionary(folder / "raw-wiktextract-data.jsonl.gz")
-    e, namen = wiktionary_englisch(folder / "kaikki.org-dictionary-German.jsonl.gz")
+def belege(folder: Path) -> dict[str, tuple[str, tuple[str, ...], str, bool]]:
+    """For every word: its sources as letters, its base forms, what it is (n, v, a, r), and whether it counts."""
+    w, adjektive, arten, wortarten = wiktionary(folder / "raw-wiktextract-data.jsonl.gz")
+    e, namen, rand, wortarten_e = wiktionary_englisch(folder / "kaikki.org-dictionary-German.jsonl.gz")
     a, o = regelwerk(folder / "regelwerk.pdf"), openthesaurus(folder / "openthesaurus.txt")
     g = set((HIER / "woerter.txt").read_text(encoding="utf-8").split())
     x = handliste()
-    alle = {word for word in set(w) | set(e) | a | o | g | x if WORT.fullmatch(word)}
+    alle = {word for word in set(w) | set(e) | a | o | g | x if passt(word)}
     h = hunspell_kennt(folder, alle)
     result = {}
     for word in sorted(alle):
@@ -209,7 +231,8 @@ def belege(folder: Path) -> dict[str, tuple[str, tuple[str, ...], bool]]:
         if namen & {word, *map(upper, basis)}:
             auch.add("name")
         gilt = zaehlt(word, quellen, auch) and not falscher_imperativ(word, basis)
-        result[word] = (quellen + "N" * bool(auch & {"name", "nachname"}), tuple(sorted(basis)), gilt)
+        was = "".join(sorted(wortarten.get(word) or wortarten_e.get(word, ()))) or "r" * (word in rand)
+        result[word] = (quellen + "N" * bool(auch & {"name", "nachname"}), tuple(sorted(basis)), was, gilt)
     return result
 
 
@@ -221,6 +244,6 @@ if __name__ == "__main__":
         sys.exit(f"Ordner fehlt: {folder}")
     rows = belege(folder)
     for name, kept in (("wortschatz", True), ("aussortiert", False)):
-        lines = [f"{w}\t{q}\t{' '.join(b)}\n" for w, (q, b, ok) in rows.items() if ok is kept and (ok or "G" in q)]
-        (HIER / f"{name}.tsv").write_text("wort\tquellen\tgrundform\n" + "".join(lines), encoding="utf-8")
+        lines = [f"{w}\t{q}\t{' '.join(b)}\t{was}\n" for w, (q, b, was, ok) in rows.items() if ok is kept and (ok or "G" in q)]
+        (HIER / f"{name}.tsv").write_text("wort\tquellen\tgrundform\tart\n" + "".join(lines), encoding="utf-8")
         print(f"{name}.tsv: {len(lines)} Wörter")

@@ -4,7 +4,8 @@ import random
 import roter_faden as rf
 import sudoku
 import wortschatz as ws
-from gemeinsam import eher_name, gesperrt, wortschatz
+from gemeinsam import BONUS, LOESUNG, antworten, bekannt, eher_name, gesperrt, grundform, wortschatz
+from schweiz import haeufigkeit, website
 
 rng = random.Random(1)
 
@@ -43,4 +44,13 @@ assert "HANS" in eher_name() and "HOF" not in eher_name()
 assert not ws.zaehlt("X", "G", set()) and not ws.zaehlt("X", "GH", set()) and not ws.zaehlt("X", "OG", set())
 assert ws.zaehlt("X", "WG", set()) and ws.zaehlt("X", "WE", set()) and not ws.zaehlt("WARE", "WEG", {"tabu"})
 assert ws.adjektivform("RÜGENDEN", {"RÜGEND"}) == "RÜGEND" and not ws.adjektivform("UMZÖG", {"UMZ"})
+# A base form is as well known as its forms, but not as a name or an English word that looks like one
+assert bekannt("LAUS") >= LOESUNG and all(bekannt(w) < LOESUNG for w in "BREME TIMEN OBSEN GERAUM MOSERN".split())
+assert all(map(grundform, "ZNÜNI INPUT SALSA POSTAUTO".split())) and not grundform("DENKE") and not {"DENKE", "PRÄGT", "WIRST"} & set(antworten())
+# Forms hardly used alone and English look-alikes are bonus words, whatever their count
+assert bekannt("BELL") <= BONUS and bekannt("WALDE") <= BONUS and bekannt("KOMM") >= LOESUNG and bekannt("OVAL") >= LOESUNG
+assert all(map(grundform, "HAUS VELO IMPORT SCHÖN GEHEN".split())) and not any(map(grundform, "TONNEN ORDNETE GROSSE BÜROS WIRST BELL".split()))
+assert website("https://shop.sbb.ch/x") == website("http://www.sbb.ch") == "sbb.ch"
+neu = haeufigkeit({"VELO": 60, "RAD": 30, "KIEZ": 0}, 100, {"VELO": 2.9, "RAD": 3.5, "KIEZ": 3.4, "XYZ": 0.0})
+assert neu["VELO"] > neu["RAD"] > neu["KIEZ"] and "XYZ" not in neu, neu
 print("ok")

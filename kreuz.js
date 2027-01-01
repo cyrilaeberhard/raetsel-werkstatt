@@ -2,19 +2,23 @@
 import { ABC, LANGE, gesperrt, isWord, kategorienSuchen, shuffle, upper } from "./werkstatt.js"
 
 // daten.js starts at four letters; of the three-letter words in wortschatz.tsv, the ones most people know. test.mjs checks them.
-export const DREI = `AAL AAS ABT ACH AHA AKT ALB ALM ALT AMT ARM ART ASS AST AUE AUF AUS AXT BAD BAR BAU BEI BIO BIS BOA BUB BUG BUS
-BÄR DAS DEM DEN DER DIE DOM DUO DUR EHE EID EIN EIS ELF ERZ FAN FEE FIT FÜR GAR GAS GEH GEL GEN GIN GUT HAI HEU
-HIN HOF HUT ICH IHM IHN IHR IST JOB KAI KIT KUH KUR LAB LAU LEE LOB LOK LOS MAI MAL MAN MIR MIT MUS MUT NAH NEU
-NIE NOT NUN NUR ODE OFT OHR OPA OMA ORT OST PER PIN POL POP PRO PUR RAD RAR RAT REH ROH ROT RUF RUM SEE SEI SIE
-SKI SOG TAG TAL TAT TAU TEE TOD TON TOR TOT TUN TÜR UFO UHR UHU ULK UND UNI UNO UNS VOM VON VOR WEG WEM WEN WER
-WIE WIR WUT ZAR ZEH ZOO ZUG ZUM ZUR ÄRA ÖDE ÖKO SÜD TYP GAG RUH EGO ALL ARE ABO ECK EMU GNU LID MET MOB SET SOL
-TOP HAT WAR BIN HAB KAM GAB TUT SAH LAG LAS ZOG ENG HOB LUD BAT BOT AHN BOX CUP GAU JET JOD JUX KAP KID KOT KÜR
-LOG MOL ÖSE ÖLE PIK PUB RAP REN SUD TAB WAL WEH WOK ZEN ZÄH ÄON FAX HER LUV BOG KAT`.split(/\s+/)
-/** Filler words from four letters on, by how common they are. There are too few three-letter words to split them. */
-const STUFEN = {
-  leicht: (e) => e.z >= 4,
-  mittel: (e) => e.z >= 3.3,
-  schwer: (e) => e.z >= 2.8 && e.z < 3.6,
+const DREI_LEICHT = `AAL AAS ABT ACH AHA AKT ALB ALM ALT AMT ARM ART ASS AST AUE AXT BAD BAR BAU BIO BOA BUB BUG BUS BÄR DOM DUO DUR
+EHE EID EIS ELF ERZ FAN FEE FIT GAS GEL GEN GIN GUT HAI HEU HOF HUT JOB KAI KIT KUH KUR LAB LAU LEE LOB LOK LOS
+MAI MUS MUT NAH NEU NIE NOT NUN NUR ODE OFT OHR OPA OMA ORT OST PIN POL POP PUR RAD RAR RAT REH ROH ROT RUF RUM
+SEE SKI SOG TAG TAL TAT TAU TEE TOD TON TOR TOT TÜR UFO UHR UHU ULK UNI UNO WEG WUT ZAR ZEH ZOO ZUG ÄRA ÖDE ÖKO
+SÜD TYP GAG RUH EGO ABO ECK EMU GNU LID MET MOB SET SOL TOP ENG AHN BOX CUP GAU JET JOD JUX KAP KID KOT KÜR LOG
+MOL ÖSE ÖLE PIK PUB RAP REN SUD TAB WAL WEH WOK ZEN ZÄH ÄON FAX LUV KAT KLO HIT APP MIX ABC BON SPA DEO DIA ION
+ALP OHM PAD GIG FÖN HUF KOI FIX RAU BÖS FAD HUB WAU BUH MÄR`.split(/\s+/)
+// Only for mittel and schwer.
+const DREI_SCHWER = `YAK YEN ORK HAG LEU KAR BÖE ERG FES FEZ OLM KEA RHO PSI PHI ETA ÖRE CIS FIS GIS LUX YIN JUS KOR SAX AVE ADE ALE
+JÄH LAX VIF ARA AIS DIS ASI AUA`.split(/\s+/)
+export const DREI = [...DREI_LEICHT, ...DREI_SCHWER]
+/** Filler words from four letters on: no inflected forms, as you need a clue for each. The levels share some short
+ *  words, else the grids hardly fill. */
+export const STUFEN = {
+  leicht: (e) => e.g && (e.z >= 3.5 || (e.z >= 3.1 && e.w.length === 4)),
+  mittel: (e) => e.g && e.z >= 2.8 && (e.z < 3.5 || e.w.length === 4),
+  schwer: (e) => e.g && e.z >= 2.2 && (e.z < 2.8 || (e.z < 3.5 && e.w.length <= 5)),
 }
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
 const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
@@ -244,7 +248,8 @@ export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", s
   const n = Math.max(5, Math.round(Math.sqrt(anzahl * FELDER_PRO_WORT)))
   const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
   const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
-  const grund = [...DREI, ...LANGE.filter(STUFEN[stufe]).map((e) => e.w)].filter((x) => !gesperrt(x))
+  const kurz = stufe === "leicht" ? DREI_LEICHT : DREI
+  const grund = [...kurz, ...LANGE.filter((e) => e.w.length <= MAX_FUELL && STUFEN[stufe](e)).map((e) => e.w)].filter((x) => !gesperrt(x))
   const index = verzeichnis([...new Set([...grund, ...thema])])
   const start = Date.now()
   let best = null, most = -1

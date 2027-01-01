@@ -33,7 +33,7 @@ def wort_api(body: dict):
 
 
 def rad_api(body: dict):
-    min_zipf = zahl(body.get("min_zipf"), 3.0, 0, 7)
+    min_zipf = zahl(body.get("min_zipf"), buchstabenrad.LOESUNG, 0, 7)
     if body.get("mitte") or body.get("aussen"):
         return {"wheels": [buchstabenrad.rad(str(body.get("mitte", "")), str(body.get("aussen", "")), min_zipf)]}
     if body.get("wort"):

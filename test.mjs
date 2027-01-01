@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import * as w from "./werkstatt.js"
 import { HINWEISE } from "./hinweise.js"
 import { readFileSync } from "node:fs"
-import { DREI, kreuzwort, themaWoerter } from "./kreuz.js"
+import { DREI, STUFEN, kreuzwort, themaWoerter } from "./kreuz.js"
 
 const wortschatz = new Set(readFileSync(new URL("wortschatz.tsv", import.meta.url), "utf8").split("\n").slice(1).map((l) => l.split("\t")[0]))
 assert.deepEqual([...DREI, ...w.LANGE.map((e) => e.w), ...w.wortVorschlaege(9999)].filter((x) => !wortschatz.has(x)), [], "nur geprüfte Wörter")
@@ -38,6 +38,11 @@ assert.equal(w.punkte([]), 0)
 const r = w.rad("C", "FISHER")
 assert.ok(r.words.includes("FISCH") && r.full.includes("FISCHER") && !r.words.includes("ESCH"))
 assert.throws(() => w.rad("C", "FISH"))
+const volley = w.rad("L", "VOEYBA")
+for (const x of ["VOLLEYBALL", "VOLLEY", "VELO", "OVAL"]) assert.ok(volley.words.includes(x), `${x} ist eine Lösung`)
+for (const x of ["BELL", "BABBEL", "BOLA"]) assert.ok(volley.maybe.includes(x), `${x} ist ein Bonuswort`)
+const bekannt = new Map(w.LANGE.map((e) => [e.w, e.z]))
+for (const [hier, dort] of [["VELO", "KNEIPE"], ["ZNÜNI", "EISDIELE"], ["SPITEX", "JÄNNER"]]) assert.ok(bekannt.get(hier) > bekannt.get(dort), `${hier} ist in der Schweiz bekannter als ${dort}`)
 assert.equal(w.mitten("VULKANE").length, 7)
 assert.ok(w.radVorschlaege(1)[0].words.length >= 15)
 
@@ -50,12 +55,15 @@ assert.equal(vorschlaege.filter((x) => einfache.has(x)).length, 10)
 assert.equal(vorschlaege.filter((x) => schwere.has(x)).length, 10)
 assert.equal(w.wortVorschlaege(7).length, 7)
 assert.equal(w.wortVorschlaege(300).length, 300)
+const stufen = ["einfach", "mittel", "schwer"].map((s) => w.wortVorschlaege(9999, s))
+assert.equal(new Set(stufen.flat()).size, stufen.flat().length, "jedes Wort in genau einer Stufe")
+assert.ok(stufen.every((s) => s.length > 300) && !stufen.flat().includes("WIRST"))
 for (const stufe of ["einfach", "mittel", "schwer"]) {
   const s = w.sudokuStufe(stufe)
   assert.equal(w.sudokuMessen(s), stufe)
   assert.equal(w.solve(s.map(Number), 2), 1)
   assert.equal(w.wortVorschlaege(5, stufe).length, 5)
-  assert.equal(w.radStufe(w.radVorschlaege(1, 3.0, stufe)[0].words), stufe)
+  assert.equal(w.radStufe(w.radVorschlaege(1, w.LOESUNG, stufe)[0].words), stufe)
 }
 const ultra = await w.sudokuUltra(500)
 assert.ok(ultra.count > 1 && ultra.raten + ultra.score > 0)
@@ -113,13 +121,11 @@ const vogel = themaWoerter(liste, "Vogel")
 assert.ok(vogel.words.includes("AMSEL"))
 assert.deepEqual(themaWoerter([], "Kerze, Tanne, x1").words, ["KERZE", "TANNE"])
 assert.throws(() => themaWoerter(liste, "Qwxyz"))
-const haeufigkeit = new Map(w.LANGE.map((e) => [e.w, e.z]))
-const erlaubt = { leicht: [4, 9], mittel: [3.3, 9], schwer: [2.8, 3.6] }
+const eintrag = new Map(w.LANGE.map((e) => [e.w, e]))
 for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
   const k = kreuzwort(anzahl, thema, { stufe, suche: 2 })
   for (const e of [...k.across, ...k.down].filter((x) => !x.thema && x.word.length > 3)) {
-    const z = haeufigkeit.get(e.word)
-    assert.ok(z >= erlaubt[stufe][0] && z < erlaubt[stufe][1], `${e.word} passt nicht zu ${stufe}`)
+    assert.ok(STUFEN[stufe](eintrag.get(e.word)), `${e.word} passt nicht zu ${stufe}`)
   }
   const alle = [...k.across, ...k.down].map((e) => e.word)
   assert.equal(alle.length, anzahl, "genau so viele Wörter wie gewünscht")

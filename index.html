@@ -69,13 +69,14 @@
 </section>
 
 <section id="rad">
-  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für drei Vorschläge (einfach, mittel, schwer). Ein Wort anklicken schiebt es zwischen Lösungen und Bonuswörtern.</p>
+  <p class="hint">Eigene Buchstaben eingeben, oder ein Wort mit sieben verschiedenen Buchstaben (zeigt, welche Mitte wie viele Lösungen gibt), oder leer lassen für drei Vorschläge (einfach, mittel, schwer). Ein Wort anklicken schiebt es auf die andere Seite.</p>
+  <p class="hint"><b>Lösungen</b> kennt man in der Schweiz; sie zählen für das Ziel von 60 %. <b>Bonuswörter</b> sind seltene Wörter und ungewohnte Formen (BELL, GINGE): richtig, aber niemand muss sie finden.</p>
   <div class="row">
     <label>Mitte <input id="rad-mitte" maxlength="1" style="width:60px"></label>
     <label>Aussen <input id="rad-aussen" maxlength="6" style="width:110px"></label>
     <span style="padding-bottom:8px;color:var(--soft)">oder</span>
     <label>Wort <input id="rad-wort" style="width:150px"></label>
-    <label>Mindest-Häufigkeit <input id="rad-zipf" type="number" value="3.0" step="0.1" style="width:80px"></label>
+    <label title="2.7 = kennen die meisten, 4 = alltäglich. Höher: weniger Lösungen, mehr Bonuswörter.">Lösung ab Bekanntheit <input id="rad-zipf" type="number" value="2.7" step="0.1" style="width:80px"></label>
     <button class="go" onclick="radHolen()">Los</button>
   </div>
   <p class="error" id="rad-error"></p>

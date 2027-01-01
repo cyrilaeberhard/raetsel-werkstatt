@@ -10,8 +10,8 @@ const bit = (c) => 1 << ABC.indexOf(c)
 const maskOf = (word) => [...word].reduce((mask, c) => mask | bit(c), 0)
 export const isWord = (word) => [...word].every((c) => ABC.includes(c))
 const parse = (text) => text.split(" ").map((entry) => {
-  const [w, z] = entry.split(":")
-  return { w, z: Number(z) / 10, m: maskOf(w) }
+  const [w, z] = entry.split(":") // z: how well known, 2.7 and up a solution, 4 everyday; «+»: not an inflected form
+  return { w, z: parseInt(z) / 10, g: z.endsWith("+"), m: maskOf(w) }
 })
 export const LANGE = parse(LANG)
 const FUENFER = parse(FUENF)
@@ -35,11 +35,23 @@ export const gesperrt = (word) => extraBlocked.some((b) => (b.endsWith("*") ? wo
 
 // ---------- Wortraten ----------
 
-/** Rarer is harder. Easy words have no letter twice; hard ones have one, or a rare letter. */
+const muster = (word) => [...word].map((_, i) => word.slice(0, i) + "." + word.slice(i + 1))
+const NACHBARN = new Map()
+for (const { w } of FUENFER) for (const m of muster(w)) NACHBARN.set(m, (NACHBARN.get(m) ?? 0) + 1)
+
+/** How hard: mostly how rare the word is; similar words (HAND, SAND, WAND), letters twice and rare letters add a little. */
+const wortPunkte = ({ w, z }) => {
+  const letters = new Set(w)
+  return 20 * (6 - z)
+    + muster(w).reduce((sum, m) => sum + NACHBARN.get(m) - 1, 0)
+    + 2 * (5 - letters.size)
+    + 2 * [...letters].filter((c) => "PWZÄÖÜVYJXQ".includes(c)).length
+}
+/** A third of the words each. */
 const WORT_STUFEN = {
-  einfach: (e) => e.z >= 4.5 && new Set(e.w).size === 5,
-  mittel: (e) => e.z >= 3.8 && e.z < 4.5,
-  schwer: (e) => e.z >= 3.0 && e.z < 3.5 && (new Set(e.w).size < 5 || /[ÄÖÜJQXYVZ]/.test(e.w)),
+  einfach: (e) => wortPunkte(e) < 42,
+  mittel: (e) => wortPunkte(e) >= 42 && wortPunkte(e) < 54,
+  schwer: (e) => wortPunkte(e) >= 54,
 }
 
 /** Without a level: a third of each level, in random order (one word per day). */
@@ -60,8 +72,11 @@ const fitting = (center, letters) => {
   return LANGE.filter((e) => e.m & c && !(e.m & ~letters) && !gesperrt(e.w))
 }
 
-/** Solutions (common enough), rarer «maybe» words and the words using all seven letters. */
-export function rad(center, outer, minZipf = 3.0) {
+/** From here on a word is well known enough to be a solution; below it is a bonus word. */
+export const LOESUNG = 2.7
+
+/** Solutions (well known), rarer «maybe» words and the words using all seven letters. */
+export function rad(center, outer, minZipf = LOESUNG) {
   center = upper(center)
   outer = upper(outer)
   if (center.length !== 1 || outer.length !== 6 || new Set(center + outer).size !== 7 || !isWord(center + outer)) {
@@ -82,21 +97,28 @@ export function rad(center, outer, minZipf = 3.0) {
 const anzahl = (center, letters, minZipf) => fitting(center, letters).filter((e) => e.z >= minZipf).length
 
 /** For a word with seven different letters: how many solutions each center gives. */
-export function mitten(word, minZipf = 3.0) {
+export function mitten(word, minZipf = LOESUNG) {
   const letters = [...new Set(upper(word))].join("")
   if (letters.length !== 7 || !isWord(letters)) throw new Error(`${upper(word)} hat ${letters.length} verschiedene Buchstaben, es braucht 7.`)
   return [...letters].map((c) => ({ center: c, outer: letters.replace(c, ""), count: anzahl(c, maskOf(letters), minZipf) }))
 }
 
-/** How much of the goal (60 % of the solutions, as in the blog) common words cover. Easy: top third of 300 wheels, hard: bottom tenth. */
+/** Roughly the stem: LESE, LESEN, LESER and GELESEN have the same, LIEST another. */
+const stamm = (word) => word.replace(/[ÄÖÜ]/g, (c) => "AOU"["ÄÖÜ".indexOf(c)]).replace(/^GE(?=.{4})/, "")
+  .replace(/^(.{3,}?)(E?TE?[NST]?|E[NRSM]?|ENS|ERN|ERS|ERE|EREN|E?ST|S|N)$/, "$1")
+
+/** How much of the goal (60 % of the solutions, as in the blog) everyday words of up to nine letters cover, with other forms of them. More than 45 solutions are never easy. */
 export function radStufe(words) {
   if (!words.length) return ""
-  const share = words.filter((word) => (ZIPF.get(word) ?? 0) >= 4).length / Math.ceil((words.length * 3) / 5)
-  return share >= 0.68 ? "einfach" : share >= 0.4 ? "mittel" : "schwer"
+  const ziel = Math.ceil((words.length * 3) / 5)
+  const zipf = (word) => ZIPF.get(word) ?? 0
+  const alltag = new Set(words.filter((word) => zipf(word) >= 3.8).map(stamm))
+  const leicht = words.filter((word) => word.length <= 9 && alltag.has(stamm(word))).length / ziel
+  return leicht < 0.7 ? "schwer" : leicht >= 0.9 && words.length <= 45 ? "einfach" : "mittel"
 }
 
 /** Letters of a common word with exactly seven different ones, a center giving 15 to 60 words. */
-export function radVorschlaege(n = 3, minZipf = 3.0, stufe = "") {
+export function radVorschlaege(n = 3, minZipf = LOESUNG, stufe = "") {
   const seeds = shuffle(LANGE.filter((e) => e.z >= 3.5 && new Set(e.w).size === 7 && !gesperrt(e.w)))
   const found = []
   for (const seed of seeds) {

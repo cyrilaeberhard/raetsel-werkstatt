@@ -11,39 +11,39 @@ import argparse
 import random
 from functools import cache
 
-from gemeinsam import gaengig, gesperrt, spalten, upper, woerter, zipf
+from gemeinsam import LOESUNG, bekannt, gaengig, gesperrt, spalten, upper, woerter
 
 
 @cache
 def alle() -> tuple[str, ...]:
-    return tuple(woerter())
+    return tuple(woerter(4, 15))
 
 
 def passend(center: str, letters: str) -> list[str]:
     return [w for w in alle() if center in w and set(w) <= set(letters) and not gesperrt(w)]
 
 
-def rad(center: str, outer: str, min_zipf: float = 3.0) -> dict:
+def rad(center: str, outer: str, min_zipf: float = LOESUNG) -> dict:
     """Solutions (common enough), the rarer 'maybe' words, and the words using all seven letters."""
     center, outer = upper(center), upper(outer)
     if len(center) != 1 or len(outer) != 6 or len(set(center + outer)) != 7:
         raise ValueError("Es braucht 1 Buchstaben in der Mitte und 6 verschiedene aussen.")
     fitting = passend(center, center + outer)
-    words = sorted(w for w in fitting if zipf(w) >= min_zipf)
+    words = sorted(w for w in fitting if bekannt(w) >= min_zipf)
     return {
         "center": center,
         "outer": outer,
         "words": words,
-        "maybe": sorted(w for w in fitting if 2.0 <= zipf(w) < min_zipf),
+        "maybe": sorted(w for w in fitting if 2.0 <= bekannt(w) < min_zipf),
         "full": [w for w in words if set(w) == set(center + outer)],
     }
 
 
 def anzahl(center: str, letters: str, min_zipf: float) -> int:
-    return sum(zipf(w) >= min_zipf for w in passend(center, letters))
+    return sum(bekannt(w) >= min_zipf for w in passend(center, letters))
 
 
-def mitten(word: str, min_zipf: float = 3.0) -> list[dict]:
+def mitten(word: str, min_zipf: float = LOESUNG) -> list[dict]:
     """For a word with seven different letters: how many solutions each center gives."""
     letters = "".join(dict.fromkeys(upper(word)))
     if len(letters) != 7:
@@ -51,7 +51,7 @@ def mitten(word: str, min_zipf: float = 3.0) -> list[dict]:
     return [{"center": c, "outer": letters.replace(c, ""), "count": anzahl(c, letters, min_zipf)} for c in letters]
 
 
-def vorschlaege(n: int = 5, min_zipf: float = 3.0, seed: int | None = None) -> list[dict]:
+def vorschlaege(n: int = 5, min_zipf: float = LOESUNG, seed: int | None = None) -> list[dict]:
     """Letters of a common word with exactly seven different ones, a center giving 15 to 60 words."""
     rng = random.Random(seed)
     seeds = gaengig([w for w in alle() if len(set(w)) == 7], 3.5)
@@ -79,7 +79,7 @@ def zeige(r: dict) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("buchstaben", nargs="*", help="MITTE AUSSEN, oder ein Wort, oder nichts")
-    parser.add_argument("--min-zipf", type=float, default=3.0, help="ab wie gängig ein Wort in die Lösungen kommt (Standard 3.0)")
+    parser.add_argument("--min-zipf", type=float, default=LOESUNG, help="ab wie gängig ein Wort in die Lösungen kommt (Standard 2.7)")
     parser.add_argument("--vorschlaege", type=int, default=5)
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()

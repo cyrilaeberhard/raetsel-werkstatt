@@ -7,12 +7,12 @@ Admin > Rätsel > Wortraten > «Liste eintragen» (one word per line, one day ea
 import argparse
 import random
 
-from gemeinsam import gaengig, upper, woerter
+from gemeinsam import antworten, gaengig, upper
 
 
 def vorschlaege(anzahl: int = 30, min_zipf: float = 3.8, ohne=(), seed: int | None = None) -> list[str]:
     used = {upper(w) for w in ohne}
-    pool = sorted(w for w in gaengig(woerter(5, 5), min_zipf) if w not in used)
+    pool = sorted(w for w in gaengig(antworten(), min_zipf) if w not in used)
     return random.Random(seed).sample(pool, min(anzahl, len(pool)))
 
 
