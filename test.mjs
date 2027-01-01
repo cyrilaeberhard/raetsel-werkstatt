@@ -109,8 +109,14 @@ const vogel = themaWoerter(liste, "Vogel")
 assert.ok(vogel.words.includes("AMSEL"))
 assert.deepEqual(themaWoerter([], "Kerze, Tanne, x1").words, ["KERZE", "TANNE"])
 assert.throws(() => themaWoerter(liste, "Qwxyz"))
-for (const [anzahl, thema] of [[10, []], [45, []], [60, []], [30, vogel.words]]) {
-  const k = kreuzwort(anzahl, thema, { suche: 2 })
+const haeufigkeit = new Map(w.LANGE.map((e) => [e.w, e.z]))
+const erlaubt = { leicht: [4, 9], mittel: [3.3, 9], schwer: [2.8, 3.6] }
+for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
+  const k = kreuzwort(anzahl, thema, { stufe, suche: 2 })
+  for (const e of [...k.across, ...k.down].filter((x) => !x.thema && x.word.length > 3)) {
+    const z = haeufigkeit.get(e.word)
+    assert.ok(z >= erlaubt[stufe][0] && z < erlaubt[stufe][1], `${e.word} passt nicht zu ${stufe}`)
+  }
   const alle = [...k.across, ...k.down].map((e) => e.word)
   assert.equal(alle.length, anzahl, "genau so viele Wörter wie gewünscht")
   assert.equal(new Set(alle).size, anzahl, "kein Wort doppelt")

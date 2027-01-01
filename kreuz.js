@@ -9,11 +9,14 @@ NUR ODE OFT OHR OPA OMA ORT OST PER PIN POL POP PRO PUR RAD RAR RAT REH ROH ROM 
 TAU TEE TOD TON TOR TOT TUN TÜR UFO UHR UHU ULK ULM UND UNI UNO UNS URI VOM VON VOR WEG WEM WEN WER WIE WIR WUT ZAR ZEH ZOO
 ZUG ZUM ZUR ÄRA ÖDE ÖKO SÜD TYP GAG RUH EGO ALL ARE NIL ABO ATE ECK EMU GNU LID MET MOB RIO SET SOL
 TOP UTE EVA IDA ADA UDO INA LEA LEO TIM TOM MIA BEN ANA`.split(/\s+/)
-const MIN_ZIPF = 3.3
+/** Filler words from four letters on, by how common they are. There are too few three-letter words to split them. */
+const STUFEN = {
+  leicht: (e) => e.z >= 4,
+  mittel: (e) => e.z >= 3.3,
+  schwer: (e) => e.z >= 2.8 && e.z < 3.6,
+}
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
 const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
-
-const GRUND = [...DREI, ...LANGE.filter((e) => e.z >= MIN_ZIPF).map((e) => e.w)]
 
 /** Words for a theme: your own (separated by commas), or those of the categories that match best. {name, words} */
 export function themaWoerter(kategorien, text) {
@@ -234,21 +237,23 @@ function ausgabe(letters, n, thema) {
 }
 
 /** Crossword with exactly `anzahl` words, as many as possible from `themenwoerter`: with a theme it uses `suche`
- *  seconds to find the best one. Returns {grid, nums, across, down, rows, cols}, or null after `seconds`. */
-export function kreuzwort(anzahl = 40, themenwoerter = [], { suche = 6, seconds = 20 } = {}) {
+ *  seconds to find the best one. `stufe` (leicht, mittel, schwer) picks the filler words, not the theme words.
+ *  Returns {grid, nums, across, down, rows, cols}, or null after `seconds`. */
+export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", suche = 6, seconds = 20 } = {}) {
   const n = Math.max(5, Math.round(Math.sqrt(anzahl * FELDER_PRO_WORT)))
   const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
   const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
-  const index = verzeichnis([...new Set([...GRUND.filter((x) => !gesperrt(x)), ...thema])])
+  const grund = [...DREI, ...LANGE.filter(STUFEN[stufe]).map((e) => e.w)].filter((x) => !gesperrt(x))
+  const index = verzeichnis([...new Set([...grund, ...thema])])
   const start = Date.now()
   let best = null, most = -1
   while (Date.now() < start + (best ? suche : seconds) * 1000) {
     const { fest, schwarz } = lange.length && Math.random() < 0.5 ? legen(shuffle(lange)[0], n) : { fest: new Map(), schwarz: new Set() }
     const white = muster(n, anzahl, { fest, schwarz })
-    // Several fillings per pattern: a pattern costs more than a try.
-    for (let t = 0; white && t < 12; t++) {
+    // Several fillings per pattern: a pattern costs more than a try. A filling works quickly or hardly ever.
+    for (let t = 0; white && t < (thema.size ? 12 : 3); t++) {
       const ziel = thema.size ? Math.max(1, most + 1 + (t % 3)) : 0
-      const letters = fuellen(white, n, fest, index, thema, ziel, Date.now() + (thema.size ? 150 : 700))
+      const letters = fuellen(white, n, fest, index, thema, ziel, Date.now() + (thema.size ? 150 : 100))
       if (!letters) continue
       const found = ausgabe(letters, n, thema)
       if (!thema.size) return found

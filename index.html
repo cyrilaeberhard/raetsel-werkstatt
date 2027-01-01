@@ -108,9 +108,10 @@
 </section>
 
 <section id="kreuz">
-  <p class="hint">Kreuzworträtsel mit grossen Buchstabenflächen: jede Zeile und jede Spalte ist ein Wort. Du wählst die Anzahl Wörter und, wenn du willst, ein Thema («Vogel») oder eigene Themenwörter mit Komma getrennt. Es kommen so viele Themenwörter hinein, wie passen (rot), der Rest sind gewöhnliche Wörter. Die Hinweise schreibst du selbst.</p>
+  <p class="hint">Kreuzworträtsel mit grossen Buchstabenflächen: jede Zeile und jede Spalte ist ein Wort. Du wählst die Anzahl Wörter und, wenn du willst, ein Thema («Vogel») oder eigene Themenwörter mit Komma getrennt. Es kommen so viele Themenwörter hinein, wie passen (rot), der Rest sind Füllwörter. Die Schwierigkeit bestimmt, wie geläufig diese sind; Themenwörter und Wörter mit drei Buchstaben sind davon ausgenommen. Die Hinweise schreibst du selbst.</p>
   <div class="row">
     <label>Wörter <input id="kreuz-anzahl" type="number" value="40" min="10" max="60" style="width:80px"></label>
+    <label>Schwierigkeit <select id="kreuz-stufe"><option value="leicht">Leicht</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
     <label style="flex:1">Thema (leer = keines) <input id="kreuz-thema" class="normal" placeholder="Vogel  oder  Kerze, Tanne, Engel, Stern"></label>
     <button class="go" id="kreuz-go" onclick="kreuzHolen()">Neues Kreuzworträtsel</button>
   </div>
@@ -368,7 +369,7 @@ async function kreuzHolen() {
     const anzahl = Math.min(60, Math.max(10, Math.round(Number($("kreuz-anzahl").value)) || 40))
     const text = $("kreuz-thema").value.trim()
     const thema = text ? kreuz.themaWoerter(await kategorienLaden(), text) : { name: "", words: [] }
-    const result = kreuz.kreuzwort(anzahl, thema.words)
+    const result = kreuz.kreuzwort(anzahl, thema.words, { stufe: $("kreuz-stufe").value })
     if (!result) throw new Error("Kein Kreuzworträtsel gefunden. Nochmal versuchen oder eine andere Anzahl wählen.")
     return { ...result, thema: thema.name }
   })
