@@ -35,7 +35,7 @@ assert gesperrt("NEGER") and gesperrt("HUREN") and gesperrt("GIRL") and not gesp
 assert not gesperrt("OLIVE") and gesperrt("HOUSE")
 
 # The list itself: real words, loanwords from French, inflected forms; no invented words, names, abbreviations, wrong forms
-for w in "COURAGE TROTTOIR COIFFEUR VELO BILLETT NIVEAU MILIEU STAUNEST RÜGENDEN STRASSE WARZEN ZURECHT LÖSCHUNG GRÖSSTEN NIMM HILF HOF AAS KONVENT".split():
+for w in "COURAGE TROTTOIR COIFFEUR VELO BILLETT NIVEAU MILIEU STAUNEST RÜGENDEN STRASSE WARZEN ZURECHT LÖSCHUNG GRÖSSTEN NIMM HILF HOF AAS KONVENT ATLAS LOTUS".split():
     assert w in wortschatz(), f"{w} fehlt"
 for w in "UMZÖG ÄDRIGST KNORZERN FEET WRIGHT FIREFOX BERLIN CHINA ROBERT FIFA HEGELS HÄTT FÄND NEHM HELF VERGESS ULM".split():
     assert w not in wortschatz(), f"{w} gehört nicht hinein"
