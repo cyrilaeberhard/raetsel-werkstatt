@@ -44,7 +44,8 @@
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .kreuz { display: inline-grid; gap: 0; border: 2px solid var(--ink); }
   .kreuz div { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); font: 15px Georgia, serif; position: relative; background: #fff; }
-  .kreuz .schwarz { background: var(--ink); }
+  .kreuz .leer { background: var(--line); }
+  .thema { color: var(--accent); }
   .kreuz sup { position: absolute; left: 2px; top: 1px; font: 8px system-ui; line-height: 1; }
   @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
 </style>
@@ -107,10 +108,11 @@
 </section>
 
 <section id="kreuz">
-  <p class="hint">Kreuzworträtsel mit zufälligen Wörtern und schwarzen Feldern. Die Anzahl Wörter wählst du, die Hinweise schreibst du selbst.</p>
+  <p class="hint">Kreuzworträtsel mit grossen Buchstabenflächen: jede Zeile und jede Spalte ist ein Wort. Du wählst die Anzahl Wörter und, wenn du willst, ein Thema («Vogel») oder eigene Themenwörter mit Komma getrennt. Es kommen so viele Themenwörter hinein, wie passen (rot), der Rest sind gewöhnliche Wörter. Die Hinweise schreibst du selbst.</p>
   <div class="row">
-    <label>Wörter <input id="kreuz-anzahl" type="number" value="12" min="4" max="30" style="width:80px"></label>
-    <button class="go" onclick="kreuzHolen()">Neues Kreuzworträtsel</button>
+    <label>Wörter <input id="kreuz-anzahl" type="number" value="40" min="10" max="60" style="width:80px"></label>
+    <label style="flex:1">Thema (leer = keines) <input id="kreuz-thema" class="normal" placeholder="Vogel  oder  Kerze, Tanne, Engel, Stern"></label>
+    <button class="go" id="kreuz-go" onclick="kreuzHolen()">Neues Kreuzworträtsel</button>
   </div>
   <p class="error" id="kreuz-error"></p>
   <div id="kreuz-out"></div>
@@ -148,8 +150,9 @@
 </main>
 <script type="module">
 // Browsers keep modules for minutes: ask the server first, or a new page runs with old modules after an update.
-await Promise.allSettled(["werkstatt.js", "daten.js", "hinweise.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
+await Promise.allSettled(["werkstatt.js", "kreuz.js", "daten.js", "hinweise.js", "kategorien.js"].map(async (f) => (await fetch("./" + f, { cache: "no-cache" })).arrayBuffer()))
 const w = await import("./werkstatt.js")
+const kreuz = await import("./kreuz.js")
 
 const TABS = { wort: "Wortraten", rad: "Buchstabenrad", faden: "Roter Faden", sudoku: "Sudoku", kreuz: "Kreuzworträtsel", gruppen: "Vierergruppen", kategorien: "Kategorien", sperre: "Sperrliste" }
 const COLORS = ["#f2b8a2", "#b9d7c4", "#c8c2e6", "#f3d98b", "#a9cfe0", "#e8b9cf", "#d6c7a8", "#bfe0a9", "#f0c6a0", "#b3c7e6", "#e3d0f0", "#cde3d8", "#f5c9c0", "#d9e3a6", "#c6dce8", "#ead2b6"]
@@ -359,27 +362,34 @@ function sudokuCard(data) {
 
 let kreuzDaten = null
 async function kreuzHolen() {
-  $("kreuz-out").innerHTML = '<p class="stats">Sucht, bis zu 5 Sekunden …</p>'
-  const data = await run("kreuz", () => {
-    const result = w.kreuzwort(Number($("kreuz-anzahl").value) || 12)
-    if (!result) throw new Error("Kein Kreuzworträtsel gefunden. Nochmal versuchen oder weniger Wörter wählen.")
-    return result
+  $("kreuz-out").innerHTML = '<p class="stats">Sucht, mit Thema etwa 6 Sekunden …</p>'
+  $("kreuz-go").disabled = true
+  const data = await run("kreuz", async () => {
+    const anzahl = Math.min(60, Math.max(10, Math.round(Number($("kreuz-anzahl").value)) || 40))
+    const text = $("kreuz-thema").value.trim()
+    const thema = text ? kreuz.themaWoerter(await kategorienLaden(), text) : { name: "", words: [] }
+    const result = kreuz.kreuzwort(anzahl, thema.words)
+    if (!result) throw new Error("Kein Kreuzworträtsel gefunden. Nochmal versuchen oder eine andere Anzahl wählen.")
+    return { ...result, thema: thema.name }
   })
+  $("kreuz-go").disabled = false
   if (!data) return ($("kreuz-out").innerHTML = "")
   kreuzDaten = data
   $("kreuz-out").innerHTML = kreuzCard(data)
 }
 function kreuzCard(data) {
-  const { grid, nums, across, down, rows, cols } = data
+  const { grid, nums, across, down, rows, cols, thema } = data
+  const treffer = [...across, ...down].filter((e) => e.thema).length
   const zellen = []
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    if (grid[r][c] === null) { zellen.push('<div class="schwarz"></div>'); continue }
+    if (grid[r][c] === null) { zellen.push('<div class="leer"></div>'); continue }
     const num = nums[r][c] ? `<sup>${nums[r][c]}</sup>` : ""
     zellen.push(`<div>${num}${esc(grid[r][c])}</div>`)
   }
   const liste = (titel, items) => `<div><h4 style="margin:0 0 6px">${titel}</h4>${items.map((e) =>
-    `<div style="margin-bottom:4px"><b>${e.num}.</b> ${esc(e.word)} <input class="normal kreuz-hint" placeholder="Hinweis" style="width:200px"></div>`).join("")}</div>`
+    `<div style="margin-bottom:4px"><b>${e.num}.</b> <span class="${e.thema ? "thema" : ""}">${esc(e.word)}</span> <input class="normal kreuz-hint" placeholder="Hinweis" style="width:200px"></div>`).join("")}</div>`
   return `<div class="card"><h3>${across.length + down.length} Wörter, ${rows} × ${cols}</h3>
+    ${thema ? `<p class="stats">Thema: ${esc(thema)} · ${treffer} Themenwörter</p>` : ""}
     <div class="kreuz" style="grid-template-columns:repeat(${cols},32px)">${zellen.join("")}</div>
     <div class="split" style="margin-top:16px">${liste("Waagerecht", across)}${liste("Senkrecht", down)}</div>
     <button class="small" style="margin-top:12px" onclick="kreuzKopieren(this)">Kopieren</button></div>`

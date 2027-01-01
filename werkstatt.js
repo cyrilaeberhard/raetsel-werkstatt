@@ -1,19 +1,19 @@
-// All puzzle logic, used by index.html and test.mjs. Word data comes from daten.js (export.py).
+// All puzzle logic but the crossword (kreuz.js), used by index.html and test.mjs. Word data comes from daten.js (export.py).
 import { FUENF, LANG } from "./daten.js"
 import { HINWEISE } from "./hinweise.js"
 
 export const COLS = 6
 export const upper = (text) => text.trim().toLocaleUpperCase("de-CH").replace(/ß|ẞ/g, "SS")
 
-const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"
+export const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"
 const bit = (c) => 1 << ABC.indexOf(c)
 const maskOf = (word) => [...word].reduce((mask, c) => mask | bit(c), 0)
-const isWord = (word) => [...word].every((c) => ABC.includes(c))
+export const isWord = (word) => [...word].every((c) => ABC.includes(c))
 const parse = (text) => text.split(" ").map((entry) => {
   const [w, z] = entry.split(":")
   return { w, z: Number(z) / 10, m: maskOf(w) }
 })
-const LANGE = parse(LANG)
+export const LANGE = parse(LANG)
 const FUENFER = parse(FUENF)
 const ZIPF = new Map(LANGE.map((e) => [e.w, e.z]))
 const byGerman = (a, b) => a.localeCompare(b, "de")
@@ -663,95 +663,4 @@ export function gruppenVorschlaege(kategorien, anzahl = 3) {
     pool = pool.filter((g) => !groups.some((x) => x.name === g.name))
   }
   return { puzzles, rest: [] }
-}
-
-// ---------- Kreuzworträtsel ----------
-
-function kreuzwortBauen(words, target) {
-  const cells = new Map()
-  const placed = []
-  const at = (r, c) => cells.get(`${r},${c}`) ?? null
-
-  function canPlace(word, r, c, dir) {
-    const dr = dir, dc = 1 - dir
-    if (at(r - dr, c - dc) !== null || at(r + dr * word.length, c + dc * word.length) !== null) return false
-    let cross = 0
-    for (let i = 0; i < word.length; i++) {
-      const cr = r + dr * i, cc = c + dc * i, ex = at(cr, cc)
-      if (ex !== null) { if (ex !== word[i]) return false; cross++ }
-      else if (at(cr + dc, cc + dr) !== null || at(cr - dc, cc - dr) !== null) return false
-    }
-    return !placed.length || cross > 0
-  }
-
-  function place(word, r, c, dir) {
-    const dr = dir, dc = 1 - dir
-    for (let i = 0; i < word.length; i++) cells.set(`${r + dr * i},${c + dc * i}`, word[i])
-    placed.push({ word, r, c, dir })
-  }
-
-  let bndR = [0, 0], bndC = [0, words[0].length - 1]
-  place(words[0], 0, 0, 0)
-  for (let wi = 1; wi < words.length && placed.length < target; wi++) {
-    const word = words[wi]
-    if (placed.some((p) => p.word === word)) continue
-    let best = null, bestScore = -Infinity
-    for (const p of placed) {
-      const nd = 1 - p.dir, pdr = p.dir, pdc = 1 - p.dir, ndr = nd, ndc = 1 - nd
-      for (let pi = 0; pi < p.word.length; pi++) {
-        for (let wi2 = 0; wi2 < word.length; wi2++) {
-          if (word[wi2] !== p.word[pi]) continue
-          const sr = p.r + pdr * pi - ndr * wi2, sc = p.c + pdc * pi - ndc * wi2
-          if (!canPlace(word, sr, sc, nd)) continue
-          let cross = 0
-          for (let k = 0; k < word.length; k++) if (at(sr + ndr * k, sc + ndc * k) !== null) cross++
-          const endR = sr + ndr * (word.length - 1), endC = sc + ndc * (word.length - 1)
-          const area = (Math.max(bndR[1], sr, endR) - Math.min(bndR[0], sr, endR) + 1) * (Math.max(bndC[1], sc, endC) - Math.min(bndC[0], sc, endC) + 1)
-          const score = cross * 1000 - area
-          if (score > bestScore) { best = { r: sr, c: sc, dir: nd, endR, endC }; bestScore = score }
-        }
-      }
-    }
-    if (best) {
-      place(word, best.r, best.c, best.dir)
-      bndR = [Math.min(bndR[0], best.r, best.endR), Math.max(bndR[1], best.r, best.endR)]
-      bndC = [Math.min(bndC[0], best.c, best.endC), Math.max(bndC[1], best.c, best.endC)]
-    }
-  }
-  return placed.length >= Math.min(4, target) ? { placed, cells, total: placed.length } : null
-}
-
-/** Crossword with `anzahl` random words. Returns {grid, nums, across, down, rows, cols} or null. */
-export function kreuzwort(anzahl = 12) {
-  const pool = LANGE.filter((e) => e.z >= 3.0 && e.w.length >= 3 && e.w.length <= 12 && !gesperrt(e.w))
-  let best = null
-  const deadline = Date.now() + 5000
-  while (Date.now() < deadline) {
-    const words = shuffle(pool).slice(0, anzahl * 5).map((e) => e.w).sort((a, b) => b.length - a.length)
-    const r = kreuzwortBauen(words, anzahl)
-    if (r && (!best || r.total > best.total)) best = r
-    if (best && best.total >= anzahl) break
-  }
-  if (!best) return null
-  const { placed, cells } = best
-  let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity
-  for (const k of cells.keys()) {
-    const [r, c] = k.split(",").map(Number)
-    if (r < minR) minR = r; if (r > maxR) maxR = r
-    if (c < minC) minC = c; if (c > maxC) maxC = c
-  }
-  const rows = maxR - minR + 1, cols = maxC - minC + 1
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(null))
-  for (const [k, letter] of cells) {
-    const [r, c] = k.split(",").map(Number)
-    grid[r - minR][c - minC] = letter
-  }
-  const adj = placed.map((p) => ({ ...p, r: p.r - minR, c: p.c - minC }))
-  const startSet = new Set(adj.map((p) => `${p.r},${p.c}`))
-  const nums = Array.from({ length: rows }, () => Array(cols).fill(0))
-  let n = 0
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (startSet.has(`${r},${c}`)) nums[r][c] = ++n
-  const across = adj.filter((p) => !p.dir).map((p) => ({ num: nums[p.r][p.c], word: p.word })).sort((a, b) => a.num - b.num)
-  const down = adj.filter((p) => p.dir).map((p) => ({ num: nums[p.r][p.c], word: p.word })).sort((a, b) => a.num - b.num)
-  return { grid, nums, across, down, rows, cols }
 }

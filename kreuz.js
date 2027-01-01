@@ -1,0 +1,260 @@
+// Crossword with dense blocks of letters: every run of two or more letters, across and down, is a word.
+import { ABC, LANGE, gesperrt, isWord, kategorienSuchen, shuffle, upper } from "./werkstatt.js"
+
+// daten.js starts at four letters; the three-letter words of the word lists are mostly abbreviations.
+const DREI = `AAL AAS ABT ACH AHA AKT ALB ALM ALT AMT ARM ART ASS AST AUE AUF AUS AXT BAD BAR BAU BEI BIO BIS BOA BUB BUG BUS
+BÄR DAS DEM DEN DER DIE DOM DUO DUR EHE EID EIN EIS ELF ERZ ESS FAN FEE FIT FÜR GAR GAS GEH GEL GEN GIN GUT HAI HEU HIN HOF
+HUT ICH IHM IHN IHR INN IST JOB KAI KIT KUH KUR LAB LAU LEE LOB LOK LOS MAI MAL MAN MIR MIT MUS MUT NAH NEU NIE NOT NUN
+NUR ODE OFT OHR OPA OMA ORT OST PER PIN POL POP PRO PUR RAD RAR RAT REH ROH ROM ROT RUF RUM SEE SEI SIE SKI SOG TAG TAL TAT
+TAU TEE TOD TON TOR TOT TUN TÜR UFO UHR UHU ULK ULM UND UNI UNO UNS URI VOM VON VOR WEG WEM WEN WER WIE WIR WUT ZAR ZEH ZOO
+ZUG ZUM ZUR ÄRA ÖDE ÖKO SÜD TYP GAG RUH EGO ALL ARE NIL ABO ATE ECK EMU GNU LID MET MOB RIO SET SOL
+TOP UTE EVA IDA ADA UDO INA LEA LEO TIM TOM MIA BEN ANA`.split(/\s+/)
+const MIN_ZIPF = 3.3
+const MAX_FUELL = 8 // longest filler word; theme words may span the grid
+const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
+
+const GRUND = [...DREI, ...LANGE.filter((e) => e.z >= MIN_ZIPF).map((e) => e.w)]
+
+/** Words for a theme: your own (separated by commas), or those of the categories that match best. {name, words} */
+export function themaWoerter(kategorien, text) {
+  const passend = (words) => [...new Set(words.map(upper))].filter((x) => x.length >= 3 && isWord(x) && !gesperrt(x))
+  if (text.includes(",")) return { name: "eigene Wörter", words: passend(text.split(",")) }
+  const query = upper(text)
+  const wissen = kategorien.filter((k) => ["Oberbegriff", "Allgemeinwissen", "Fachgebiet", "Um die Ecke"].includes(k.art))
+  const hits = kategorienSuchen(wissen, query)
+  const named = hits.filter((k) => upper(k.name) === query)
+  const enough = named.flatMap((k) => k.words).length >= 25
+  const chosen = enough ? named : [...named, ...hits.filter((k) => !named.includes(k) && upper(k.name).split(/[^A-ZÄÖÜ]+/).some((x) => x.startsWith(query)))]
+  const used = chosen.length ? chosen : hits.slice(0, 1) // no name matches: a category that holds the word
+  if (!used.length) throw new Error(`Kein Thema «${text}» gefunden. Anderes Wort versuchen oder eigene Wörter mit Komma eingeben.`)
+  return { name: [...new Set(used.map((k) => k.name))].slice(0, 3).join(", "), words: passend(used.flatMap((k) => k.words)) }
+}
+
+/** All runs of white cells: lists of cell numbers, across first. */
+function laeufe(white, n) {
+  const runs = []
+  for (const down of [false, true]) for (let line = 0; line < n; line++) {
+    let run = []
+    for (let i = 0; i <= n; i++) {
+      const cell = down ? i * n + line : line * n + i
+      if (i < n && white[cell]) run.push(cell)
+      else {
+        if (run.length) runs.push({ down, cells: run })
+        run = []
+      }
+    }
+  }
+  return runs
+}
+
+/** Puts one word at a random place. Returns {fest: cell > letter, schwarz: cells before and after it}. */
+function legen(word, n) {
+  const down = Math.random() < 0.5
+  const line = Math.floor(Math.random() * n), from = Math.floor(Math.random() * (n - word.length + 1))
+  const at = (i) => (down ? i * n + line : line * n + i)
+  const ends = [from - 1, from + word.length].filter((i) => i >= 0 && i < n)
+  return { fest: new Map([...word].map((c, i) => [at(from + i), c])), schwarz: new Set(ends.map(at)) }
+}
+
+function zusammenhaengend(white, n) {
+  const left = new Set(white.flatMap((x, i) => (x ? [i] : [])))
+  const stack = [left.values().next().value]
+  left.delete(stack[0])
+  while (stack.length) {
+    const c = stack.pop()
+    for (const d of [c % n ? c - 1 : -1, (c + 1) % n ? c + 1 : -1, c - n, c + n]) if (left.delete(d)) stack.push(d)
+  }
+  return !left.size
+}
+
+/** Simulated annealing: a pattern with exactly `target` words, no two-letter runs and as many 2x2 blocks as possible, or null. */
+function muster(n, target, { fest, schwarz }) {
+  const open = [...Array(n * n).keys()].filter((c) => !fest.has(c) && !schwarz.has(c))
+  const white = Array.from({ length: n * n }, (_, c) => (fest.has(c) ? true : schwarz.has(c) ? false : Math.random() < 0.75))
+  const rate = () => {
+    const single = new Uint8Array(n * n)
+    let bad = 0, words = 0
+    for (const { cells } of laeufe(white, n)) {
+      if (cells.length === 1) bad += single[cells[0]]++ ? 1 : 0 // a letter in no word at all
+      else words++
+      if (cells.length === 2) bad++
+      if (cells.length > MAX_FUELL - 1 && !cells.every((c) => fest.has(c))) bad += cells.length - MAX_FUELL + 1
+    }
+    let blocks = 0
+    for (let c = 0; c < n * (n - 1); c++) if ((c + 1) % n && white[c] && white[c + 1] && white[c + n] && white[c + n + 1]) blocks++
+    bad += Math.abs(words - target)
+    return { bad, cost: bad * 3 - blocks * 0.5 }
+  }
+  let now = rate()
+  const steps = n * n * 45
+  for (let s = 0; s < steps; s++) {
+    const cell = open[Math.floor(Math.random() * open.length)]
+    white[cell] = !white[cell]
+    const next = rate()
+    const heat = 2.5 * (1 - s / steps) + 0.05
+    if (next.cost <= now.cost || Math.random() < Math.exp((now.cost - next.cost) / heat)) now = next
+    else white[cell] = !white[cell]
+    if (s > steps * 0.8 && !now.bad && zusammenhaengend(white, n)) return white
+  }
+  return null
+}
+
+const WORTE_PRO_INT = 32
+
+/** Per word length: the words and, for each position and letter, a bit set of the words that have it there. */
+function verzeichnis(words) {
+  const index = new Map()
+  for (const length of new Set(words.map((x) => x.length))) {
+    const list = words.filter((x) => x.length === length)
+    const size = Math.ceil(list.length / WORTE_PRO_INT)
+    const masks = Array.from({ length }, () => Array.from(ABC, () => new Uint32Array(size)))
+    list.forEach((word, k) => [...word].forEach((c, p) => (masks[p][ABC.indexOf(c)][k >> 5] |= 1 << (k & 31))))
+    const all = new Uint32Array(size)
+    list.forEach((_, k) => (all[k >> 5] |= 1 << (k & 31)))
+    index.set(length, { list, masks, all })
+  }
+  return index
+}
+
+/** Fills the pattern with words, none twice, starting with up to `most` theme words. Returns the letter of each cell, or null. */
+function fuellen(white, n, fest, index, thema, most, deadline) {
+  const slots = laeufe(white, n).filter((r) => r.cells.length > 1)
+  if (slots.some((s) => !index.has(s.cells.length))) return null
+  const data = slots.map((s) => index.get(s.cells.length))
+  const cross = Array.from({ length: n * n }, () => [])
+  slots.forEach((s, k) => s.cells.forEach((c, p) => cross[c].push([k, p])))
+
+  /** Narrows letters per cell and words per slot against each other until nothing changes; false = dead end. */
+  const narrow = (state, queue) => {
+    const waiting = new Set(queue)
+    for (const k of waiting) {
+      waiting.delete(k)
+      const { masks } = data[k]
+      const dom = state.doms[k]
+      for (let p = 0; p < slots[k].cells.length; p++) {
+        const cell = slots[k].cells[p]
+        const before = state.letters[cell]
+        let after = 0
+        for (let l = 0; l < ABC.length; l++) {
+          if (!(before & (1 << l))) continue
+          const mask = masks[p][l]
+          for (let i = 0; i < dom.length; i++) if (dom[i] & mask[i]) { after |= 1 << l; break }
+        }
+        if (!after) return false
+        if (after === before) continue
+        state.letters[cell] = after
+        for (const [other, q] of cross[cell]) {
+          if (other === k) continue
+          const old = state.doms[other]
+          const next = new Uint32Array(old.length)
+          for (let l = 0; l < ABC.length; l++) if (after & (1 << l)) data[other].masks[q][l].forEach((x, i) => (next[i] |= x & old[i]))
+          state.doms[other] = next
+          waiting.add(other)
+        }
+      }
+    }
+    return true
+  }
+  const wordsOf = (dom, list) => {
+    const words = []
+    dom.forEach((bits, i) => { for (; bits; bits &= bits - 1) words.push((i << 5) + 31 - Math.clz32(bits & -bits)) })
+    return words.map((k) => ({ k, word: list[k] }))
+  }
+  const count = (dom) => dom.reduce((sum, x) => { for (; x; x &= x - 1) sum++; return sum }, 0)
+
+  /** The state with word number `k` in the slot, or null if that is a dead end. */
+  const put = (state, slot, k) => {
+    const one = new Uint32Array(state.doms[slot].length)
+    one[k >> 5] = 1 << (k & 31)
+    const doms = state.doms.map((dom, s) => {
+      if (s === slot) return one
+      if (data[s] !== data[slot] || !(dom[k >> 5] & one[k >> 5])) return dom
+      const without = dom.slice()
+      without[k >> 5] &= ~one[k >> 5]
+      return without
+    })
+    const next = { doms, letters: state.letters.slice() }
+    return narrow(next, [slot]) ? next : null
+  }
+
+  const search = (state, todo) => {
+    if (!todo.length) return state.letters
+    if (Date.now() > deadline) return null
+    const sizes = new Map(todo.map((k) => [k, count(state.doms[k])]))
+    const slot = todo.reduce((a, b) => (sizes.get(b) < sizes.get(a) ? b : a))
+    const words = shuffle(wordsOf(state.doms[slot], data[slot].list))
+    const tries = [...words.filter((x) => thema.has(x.word)), ...words.filter((x) => !thema.has(x.word))].slice(0, 40)
+    for (const { k } of tries) {
+      const next = put(state, slot, k)
+      const done = next && search(next, todo.filter((s) => s !== slot))
+      if (done) return done
+      if (Date.now() > deadline) return null
+    }
+    return null
+  }
+
+  const start = { doms: data.map((d) => d.all), letters: new Int32Array(n * n).fill((1 << ABC.length) - 1) }
+  for (const [cell, letter] of fest) {
+    start.letters[cell] = 1 << ABC.indexOf(letter)
+    for (const [k, p] of cross[cell]) start.doms[k] = start.doms[k].map((x, i) => x & data[k].masks[p][ABC.indexOf(letter)][i])
+  }
+  if (!narrow(start, slots.keys())) return null
+  let state = start
+  const todo = new Set(slots.keys())
+  for (const word of shuffle([...thema])) {
+    if (slots.length - todo.size >= most) break
+    for (const slot of shuffle([...todo].filter((s) => slots[s].cells.length === word.length))) {
+      const k = data[slot].list.indexOf(word)
+      const next = k >= 0 && state.doms[slot][k >> 5] & (1 << (k & 31)) ? put(state, slot, k) : null
+      if (!next) continue
+      state = next
+      todo.delete(slot)
+      break
+    }
+  }
+  const letters = search(state, [...todo])
+  return letters ? Array.from(letters, (x, c) => (white[c] ? ABC[Math.log2(x)] : null)) : null
+}
+
+/** Grid without empty edges, numbers and word lists. */
+function ausgabe(letters, n, thema) {
+  const used = letters.flatMap((x, c) => (x ? [c] : []))
+  const ys = used.map((c) => Math.floor(c / n)), xs = used.map((c) => c % n)
+  const [top, left] = [Math.min(...ys), Math.min(...xs)]
+  const rows = Math.max(...ys) - top + 1, cols = Math.max(...xs) - left + 1
+  const runs = laeufe(letters.map(Boolean), n).filter((r) => r.cells.length > 1)
+  const starts = [...new Set(runs.map((r) => r.cells[0]))].sort((a, b) => a - b)
+  const num = new Map(starts.map((c, i) => [c, i + 1]))
+  const cut = (value) => Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => value((r + top) * n + c + left)))
+  const list = (down) => runs.filter((r) => r.down === down).map((r) => {
+    const word = r.cells.map((c) => letters[c]).join("")
+    return { num: num.get(r.cells[0]), word, thema: thema.has(word) }
+  }).sort((a, b) => a.num - b.num)
+  return { rows, cols, grid: cut((c) => letters[c]), nums: cut((c) => num.get(c) ?? 0), across: list(false), down: list(true) }
+}
+
+/** Crossword with exactly `anzahl` words, as many as possible from `themenwoerter`: with a theme it uses `suche`
+ *  seconds to find the best one. Returns {grid, nums, across, down, rows, cols}, or null after `seconds`. */
+export function kreuzwort(anzahl = 40, themenwoerter = [], { suche = 6, seconds = 20 } = {}) {
+  const n = Math.max(5, Math.round(Math.sqrt(anzahl * FELDER_PRO_WORT)))
+  const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
+  const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
+  const index = verzeichnis([...new Set([...GRUND.filter((x) => !gesperrt(x)), ...thema])])
+  const start = Date.now()
+  let best = null, most = -1
+  while (Date.now() < start + (best ? suche : seconds) * 1000) {
+    const { fest, schwarz } = lange.length && Math.random() < 0.5 ? legen(shuffle(lange)[0], n) : { fest: new Map(), schwarz: new Set() }
+    const white = muster(n, anzahl, { fest, schwarz })
+    // Several fillings per pattern: a pattern costs more than a try.
+    for (let t = 0; white && t < 12; t++) {
+      const ziel = thema.size ? Math.max(1, most + 1 + (t % 3)) : 0
+      const letters = fuellen(white, n, fest, index, thema, ziel, Date.now() + (thema.size ? 150 : 700))
+      if (!letters) continue
+      const found = ausgabe(letters, n, thema)
+      if (!thema.size) return found
+      const hits = [...found.across, ...found.down].filter((e) => e.thema).length
+      if (hits > most) [best, most] = [found, hits]
+    }
+  }
+  return best
+}

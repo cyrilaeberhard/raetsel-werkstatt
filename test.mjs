@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import * as w from "./werkstatt.js"
 import { HINWEISE } from "./hinweise.js"
+import { kreuzwort, themaWoerter } from "./kreuz.js"
 
 const givens = w.sudoku(28)
 assert.equal(w.solve(givens.map(Number), 2), 1, "Sudoku braucht genau eine Lösung")
@@ -103,6 +104,22 @@ const autoFeld = Array(auto.words.flatMap((x) => x.cells).length).fill("")
 for (const { word, cells: path } of auto.words) path.forEach((c, i) => (autoFeld[c] = word[i]))
 assert.ok(autoFeld.every(Boolean) && auto.words.every((x) => w.countPlacements(autoFeld, x.word) === 1))
 assert.ok(auto.nicht.every((x) => !w.countPlacements(autoFeld, x)), "übrige Themenwörter dürfen nicht im Feld liegen")
+
+const vogel = themaWoerter(liste, "Vogel")
+assert.ok(vogel.words.includes("AMSEL"))
+assert.deepEqual(themaWoerter([], "Kerze, Tanne, x1").words, ["KERZE", "TANNE"])
+assert.throws(() => themaWoerter(liste, "Qwxyz"))
+for (const [anzahl, thema] of [[10, []], [45, []], [60, []], [30, vogel.words]]) {
+  const k = kreuzwort(anzahl, thema, { suche: 2 })
+  const alle = [...k.across, ...k.down].map((e) => e.word)
+  assert.equal(alle.length, anzahl, "genau so viele Wörter wie gewünscht")
+  assert.equal(new Set(alle).size, anzahl, "kein Wort doppelt")
+  const zeilen = [...k.grid, ...k.grid[0].map((_, c) => k.grid.map((r) => r[c]))]
+  const laeufe = zeilen.flatMap((r) => r.map((x) => x ?? " ").join("").split(/ +/)).filter((x) => x.length > 1)
+  assert.deepEqual(laeufe.sort(), [...alle].sort(), "jede Buchstabenfolge ist ein Wort der Liste")
+  assert.ok(k.grid.flat().filter(Boolean).length >= 0.6 * k.rows * k.cols, "grosse Flächen")
+  assert.equal(k.across.concat(k.down).some((e) => e.thema), thema.length > 0)
+}
 
 w.setBlocked(["NASE"])
 for (let i = 0; i < 50; i++) {
