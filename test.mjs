@@ -89,6 +89,8 @@ assert.ok(!w.zusammenstellen(doppelt, [{ name: "A", words: ["JASS"] }]).puzzles.
 
 const { KATEGORIEN } = await import("./kategorien.js")
 const liste = w.kategorienLesen(KATEGORIEN)
+assert.ok(liste.find((k) => k.name === "Berühmte Maler").words.includes("MONET"), "Namen in Wissensgruppen")
+assert.ok(!liste.some((k) => k.words.includes("NUTELLA") || (k.art !== "Allgemeinwissen" && k.words.includes("MONET"))))
 assert.ok(liste.length > 2000 && liste.every((k) => k.art && [2, 3].includes(k.note) && k.name.length <= 80 && k.words.length >= 4))
 assert.ok(!liste.some((k) => k.words.includes("HOLOCAUST")) && !liste.find((k) => k.name === "Vogel").words.includes("WASSERHAHN"))
 assert.equal(w.kategorienSuchen(liste, "Vogel", "Oberbegriff")[0].name, "Vogel")

@@ -97,6 +97,7 @@ Wiktionary, von einer KI geprüft und ergänzt. Neu bauen (etwa eine Minute):
 
 - `auslese.tsv`: das Urteil zu jeder Kategorie (Note, gute und schlechte Wörter). Hier von Hand ändern oder eigene
   Kategorien ergänzen, dann `kategorien.py` laufen lassen. Auf die Seite kommen nur Note 2 und 3.
+  Gesperrte Namen (MONET, ROLEX) erscheinen nur bei «Allgemeinwissen», siehe `NAMEN` in `kategorien.py`.
 - `ungeprueft.tsv`: neue Kategorien, die nach einem frischen Datenabzug noch kein Urteil haben (nicht im Git).
 - `kategorien.js`: für die Webseite.
 - `woerter-kategorien.tsv`: alle Wörter mit Grundform, Wortart und Kategorien (16 MB, nicht im Git).

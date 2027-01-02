@@ -36,6 +36,9 @@ Resultat Ergebnis Vorstellung Körper Material Lebewesen Mensch Person Mann Frau
 NICHT_ZEIGEN = {"Vor «rasse»", "Nach «Rasse»", "Nach «Rassen»", "Vor «rassen»", "Der-Wörter", "Die-Wörter", "Das-Wörter", "Verben", "Adjektive"}
 TABU = re.compile("HOLOCAUST|SHOAH|ENDLÖSUNG|HAKENKREUZ|GASKAMMER|RASSENSCHANDE|FÜHRERBUNKER|HITLER|GESTAPO|KONZENTRATIONSLAGER"
                   "|VERGEWALTIG|KINDERSCHÄNDER|VÖLKERMORD|GENOZID|SELBSTMORD|SUIZID|KASTRATION|INZEST|PÄDOPHIL")
+# On sperrliste.txt, as names are no solutions, but right in a hand-checked knowledge group: MONET is a painter.
+NAMEN = set("""ALFA ANKE CURIE DART EINSTEIN ERIKA FLASH HESSE HORST HUBER IRONMAN JUNO LABELLO MAGGI MEIER MONET MONGOLEI MONGOLISCH MORDOR
+MOSER MOSES NELL NISSAN PEGASUS PENNE PENNY ROLEX RUBENS SIENA TESLA TOTO VESPA WHATSAPP""".split())
 VERSTECKT = {
     "ein Tier": "Affe Bär Igel Esel Hase Reh Hund Katze Maus Ratte Kuh Ochse Wal Hai Aal Elch Gans Ente Eule Rabe Specht Meise Wolf Fuchs Dachs Luchs Pferd Ziege Schaf Lamm Kamel Lama Biber Otter Laus Biene Wespe Käfer Spinne Uhu Star Amsel Adler Storch Tiger Löwe Puma Robbe Hecht Forelle Emu Gnu",
     "eine Farbe": "Rot Blau Grün Gelb Braun Grau Rosa Lila Weiss Schwarz Beige Orange Türkis",
@@ -288,7 +291,7 @@ def schreiben(entries: list[Eintrag]) -> None:
     offen = {k: words for k, words in page.items() if k not in auslese and k[0] in GEPRUEFT}
     (HIER / "ungeprueft.tsv").write_text("".join(f"{art}\t{name}\t{' '.join(words)}\n" for (art, name), words in offen.items()), encoding="utf-8")
     page = {k: (2, words) for k, words in page.items() if k[0] not in GEPRUEFT}
-    page |= {k: (u.note, [w for w in u.gut if not gesperrt(w)]) for k, u in auslese.items() if u.note >= 2}
+    page |= {k: (u.note, [w for w in u.gut if not gesperrt(w) or k[0] == "Allgemeinwissen" and w in NAMEN]) for k, u in auslese.items() if u.note >= 2}
     page = {k: v for k, v in page.items() if len(v[1]) >= MIN_WOERTER}
     kategorien = anwenden(alle, auslese)
     lines = "\n".join(f"{art}|{name}|{note}|{' '.join(words)}" for (art, name), (note, words) in sorted(page.items()))
