@@ -18,7 +18,7 @@ export const DREI = [...DREI_LEICHT, ...DREI_SCHWER]
 export const STUFEN = {
   leicht: (e) => e.g && (e.z >= 3.5 || (e.z >= 3.1 && e.w.length === 4)),
   mittel: (e) => e.g && e.z >= 2.8 && (e.z < 3.5 || e.w.length === 4),
-  schwer: (e) => e.g && e.z >= 2.2 && (e.z < 2.8 || (e.z < 3.5 && e.w.length <= 5)),
+  schwer: (e) => e.g && e.z >= 2.7 && (e.z < 2.8 || (e.z < 3.5 && e.w.length <= 5) || (e.z < 4 && e.w.length === 4)),
 }
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
 const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper

@@ -24,7 +24,7 @@ def passend(center: str, letters: str) -> list[str]:
 
 
 def rad(center: str, outer: str, min_zipf: float = LOESUNG) -> dict:
-    """Solutions (common enough), the rarer 'maybe' words, and the words using all seven letters."""
+    """Solutions (common enough), the bonus words ('maybe'), and the words using all seven letters."""
     center, outer = upper(center), upper(outer)
     if len(center) != 1 or len(outer) != 6 or len(set(center + outer)) != 7:
         raise ValueError("Es braucht 1 Buchstaben in der Mitte und 6 verschiedene aussen.")
@@ -34,7 +34,7 @@ def rad(center: str, outer: str, min_zipf: float = LOESUNG) -> dict:
         "center": center,
         "outer": outer,
         "words": words,
-        "maybe": sorted(w for w in fitting if 2.0 <= bekannt(w) < min_zipf),
+        "maybe": sorted(w for w in fitting if bekannt(w) < min_zipf),
         "full": [w for w in words if set(w) == set(center + outer)],
     }
 

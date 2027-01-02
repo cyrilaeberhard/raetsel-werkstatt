@@ -55,19 +55,23 @@ Die Spalte «art»: n Nomen, v Verb, a Adjektiv als Grundform; r eine Form, die 
 
 ### Wie bekannt ein Wort ist
 
-`schweiz.tsv` sagt, auf wie vielen Schweizer Websites ein Wort heute steht (rund 30 000 .ch-Websites, Seiten ab 2022, aus
-FineWeb-2). Die allgemeine deutsche Häufigkeit (wordfreq) zählt halb so viel mit, damit seltene Wörter nicht am Zufall hängen.
-So steht VELO vor KNEIPE. Eine Grundform gilt
-als so bekannt wie ihre häufigste Form (BIENE wie BIENEN). Skala: 2,7 kennen die meisten, 4 ist alltäglich.
+`urteil.tsv` sagt zu jedem gelesenen Wort: A Alltag, K bekannt (die meisten Erwachsenen kennen es), B Bonuswort (Fachwort,
+veraltet, regional, ungewohnte Form). Eine KI hat alle Grundformen und die geschriebenen Formen bekannter Wörter einzeln
+beurteilt, rund 88 000. Massstab ist allgemeines Deutsch, nicht die Schweiz. Wörter ohne Urteil sind Bonuswörter: Formen, die
+fast nie geschrieben werden (REINGINGST), und Formen unbekannter Wörter.
+Ein Urteil ändern: Buchstabe in `urteil.tsv` ändern oder Zeile ergänzen, dann `export.py`.
 
-- Buchstabenrad: ab 2,7 Lösung, darunter Bonuswort. Randformen unter 4,0 (BELL, aber nicht KOMM), englisch wirkende Wörter
-  unter 3,5 und Namen bleiben Bonuswörter (Ausnahmen: `freiliste.txt`). Die Stufe sagt, wie viel des Ziels alltägliche Wörter (ab 3,8) samt ihren Formen decken; mit mehr als 45 Lösungen ist ein Rad nie einfach.
-- Wortraten: nur Grundformen ab 3,0. Die Stufe richtet sich vor allem danach, wie bekannt das Wort ist, ein wenig nach ähnlichen
+Wie häufig ein Wort ist (wordfreq), ordnet nur innerhalb der Lösungen. Eine Grundform gilt als so bekannt wie ihre häufigste Form
+(BIENE wie BIENEN). Skala: ab 2,7 Lösung, ab 3,8 alltäglich.
+
+- Buchstabenrad: ab 2,7 Lösung, alle anderen gültigen Wörter sind Bonuswörter. Die Stufe sagt, wie viel des Ziels alltägliche
+  Wörter samt ihren Formen decken; mit mehr als 50 Lösungen ist ein Rad nie einfach.
+- Wortraten: nur Grundformen ab 2,7. Die Stufe richtet sich vor allem danach, wie häufig das Wort ist, ein wenig nach ähnlichen
   Wörtern (HAND, SAND, WAND), doppelten und seltenen Buchstaben; je ein Drittel ist einfach, mittel, schwer.
-- Kreuzworträtsel: nur Grundformen; leicht ab 3,5, mittel ab 2,8, schwer ab 2,2 (kurze Wörter mit etwas Spielraum, sonst geht das Gitter nicht auf).
+- Kreuzworträtsel: nur Grundformen; leicht ab 3,5, mittel ab 2,8, schwer ab 2,7 (kurze Wörter mit etwas Spielraum, sonst geht das Gitter nicht auf).
 
 
-- Wort fehlt: im Duden nachschlagen, in `wortschatz-extra.txt` eintragen, neu bauen.
+- Wort fehlt: im Duden nachschlagen, in `wortschatz-extra.txt` eintragen, neu bauen; soll es Lösung sein, auch in `urteil.tsv`.
 - Wort soll nicht vorkommen: in `sperrliste.txt` eintragen, `export.py` genügt (für die Kategorien `kategorien.py`).
 - `aussortiert.tsv`: was aus `woerter.txt` wegfiel (nicht im Git).
 
@@ -82,13 +86,6 @@ Dazu das «Amtliche Regelwerk 2024» von rechtschreibrat.com als `regelwerk.pdf`
 
     pip install chunspell pypdf wordfreq
     python3 wortschatz.py <pfad>/quellen && python3 export.py
-
-Häufigkeit neu zählen (nur nötig, wenn sich der Wortschatz stark ändert; je Datei etwa eine Minute und 100 MB):
-
-    pip install duckdb
-    for i in 001_0000{0..4} 002_0001{0..4} 003_0000{0..4} 003_0003{0..5} 004_0000{0..3}; do
-      python3 schweiz.py <pfad>/schweiz --holen data/deu_Latn/train/$i.parquet; done
-    python3 schweiz.py <pfad>/schweiz && python3 export.py
 
 ## Kategorien
 
@@ -114,5 +111,5 @@ Alle Skripte gehen auch im Terminal, `python3 <skript>.py -h` zeigt die Optionen
 
 `woerter.txt`, `woerter5.txt`: Kopien der Wortlisten aus dem Blog (github.com/enz/german-wordlist, CC0-1.0). Nur noch eine Quelle
 für `wortschatz.tsv`, der Blog selbst prüft Eingaben weiter mit seiner eigenen Kopie.
-Häufigkeiten aus wordfreq (github.com/rspeer/wordfreq) und FineWeb-2 (huggingface.co/datasets/HuggingFaceFW/fineweb-2, ODC-By 1.0).
+Häufigkeiten aus wordfreq (github.com/rspeer/wordfreq).
 `kategorien.js`: aus de.wiktionary.org über kaikki.org, bearbeitet, Lizenz CC BY-SA 4.0.

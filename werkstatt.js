@@ -10,7 +10,7 @@ const bit = (c) => 1 << ABC.indexOf(c)
 const maskOf = (word) => [...word].reduce((mask, c) => mask | bit(c), 0)
 export const isWord = (word) => [...word].every((c) => ABC.includes(c))
 const parse = (text) => text.split(" ").map((entry) => {
-  const [w, z] = entry.split(":") // z: how well known, 2.7 and up a solution, 4 everyday; «+»: not an inflected form
+  const [w, z = "0"] = entry.split(":") // z: how well known, 2.7 and up a solution, 4 everyday; «+»: not an inflected form
   return { w, z: parseInt(z) / 10, g: z.endsWith("+"), m: maskOf(w) }
 })
 export const LANGE = parse(LANG)
@@ -49,9 +49,9 @@ const wortPunkte = ({ w, z }) => {
 }
 /** A third of the words each. */
 const WORT_STUFEN = {
-  einfach: (e) => wortPunkte(e) < 42,
-  mittel: (e) => wortPunkte(e) >= 42 && wortPunkte(e) < 54,
-  schwer: (e) => wortPunkte(e) >= 54,
+  einfach: (e) => wortPunkte(e) < 47,
+  mittel: (e) => wortPunkte(e) >= 47 && wortPunkte(e) < 65,
+  schwer: (e) => wortPunkte(e) >= 65,
 }
 
 /** Without a level: a third of each level, in random order (one word per day). */
@@ -75,7 +75,7 @@ const fitting = (center, letters) => {
 /** From here on a word is well known enough to be a solution; below it is a bonus word. */
 export const LOESUNG = 2.7
 
-/** Solutions (well known), rarer «maybe» words and the words using all seven letters. */
+/** Solutions (well known), bonus words («maybe») and the words using all seven letters. */
 export function rad(center, outer, minZipf = LOESUNG) {
   center = upper(center)
   outer = upper(outer)
@@ -107,14 +107,14 @@ export function mitten(word, minZipf = LOESUNG) {
 const stamm = (word) => word.replace(/[ÄÖÜ]/g, (c) => "AOU"["ÄÖÜ".indexOf(c)]).replace(/^GE(?=.{4})/, "")
   .replace(/^(.{3,}?)(E?TE?[NST]?|E[NRSM]?|ENS|ERN|ERS|ERE|EREN|E?ST|S|N)$/, "$1")
 
-/** How much of the goal (60 % of the solutions, as in the blog) everyday words of up to nine letters cover, with other forms of them. More than 45 solutions are never easy. */
+/** How much of the goal (60 % of the solutions, as in the blog) everyday words of up to nine letters cover, with other forms of them. More than 50 solutions are never easy. */
 export function radStufe(words) {
   if (!words.length) return ""
   const ziel = Math.ceil((words.length * 3) / 5)
   const zipf = (word) => ZIPF.get(word) ?? 0
   const alltag = new Set(words.filter((word) => zipf(word) >= 3.8).map(stamm))
   const leicht = words.filter((word) => word.length <= 9 && alltag.has(stamm(word))).length / ziel
-  return leicht < 0.7 ? "schwer" : leicht >= 0.9 && words.length <= 45 ? "einfach" : "mittel"
+  return leicht < 0.6 ? "schwer" : leicht >= 0.8 && words.length <= 50 ? "einfach" : "mittel"
 }
 
 /** Letters of a common word with exactly seven different ones, a center giving 15 to 60 words. */

@@ -4,8 +4,7 @@ import random
 import roter_faden as rf
 import sudoku
 import wortschatz as ws
-from gemeinsam import BONUS, LOESUNG, antworten, bekannt, eher_name, gesperrt, grundform, wortschatz
-from schweiz import haeufigkeit, website
+from gemeinsam import ALLTAG, BONUS, LOESUNG, _urteile, antworten, bekannt, eher_name, gesperrt, grundform, wortschatz
 
 rng = random.Random(1)
 
@@ -50,7 +49,8 @@ assert all(map(grundform, "ZNÜNI INPUT SALSA POSTAUTO".split())) and not grundf
 # Forms hardly used alone and English look-alikes are bonus words, whatever their count
 assert bekannt("BELL") <= BONUS and bekannt("WALDE") <= BONUS and bekannt("KOMM") >= LOESUNG and bekannt("OVAL") >= LOESUNG
 assert all(map(grundform, "HAUS VELO IMPORT SCHÖN GEHEN".split())) and not any(map(grundform, "TONNEN ORDNETE GROSSE BÜROS WIRST BELL".split()))
-assert website("https://shop.sbb.ch/x") == website("http://www.sbb.ch") == "sbb.ch"
-neu = haeufigkeit({"VELO": 60, "RAD": 30, "KIEZ": 0}, 100, {"VELO": 2.9, "RAD": 3.5, "KIEZ": 3.4, "XYZ": 0.0})
-assert neu["VELO"] > neu["RAD"] > neu["KIEZ"] and "XYZ" not in neu, neu
+# urteil.tsv decides, not how often a word is written
+assert set(_urteile().values()) == {"A", "K", "B"} and not set(_urteile()) - set(wortschatz())
+assert all(bekannt(w) >= LOESUNG for w in "POLARBÄR MAULTIER HUNDEMÜDE VERROSTEN ZUSAGTE HINTERTÜREN".split())
+assert all(bekannt(w) <= BONUS for w in "BOLLE BELLE VALABEL PRAHM GABBRO MUTETEST REINGINGST".split()) and bekannt("LEBE") >= ALLTAG
 print("ok")

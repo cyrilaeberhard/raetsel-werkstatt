@@ -5,6 +5,7 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 LOESUNG = 2.7  # from here on most adults know a word
+ALLTAG = 3.8  # from here on a word is an everyday one
 BONUS = 2.6  # the most a word can have that should stay a bonus word
 # In a dictionary, but no fair answer for Wortraten or a crossword: looks like a form of another word, a name, or foreign.
 KEINE_ANTWORT = set("BAYER URNER ZUGER SAUDI MARIN AALEN METAL FIRST MEDIA GRAND TERRA TRANS QUEEN CAUSA MILLE MINIM PINOT RAVEN SOWAS"
@@ -39,11 +40,6 @@ def _arten() -> dict[str, str]:
     return {wort: art for wort, _, _, art in _zeilen()}
 
 
-def randform(word: str) -> bool:
-    """Only an imperative, a subjunctive or a dative with E: BELL, STÜNDE, WALDE."""
-    return _arten().get(word) == "r"
-
-
 @cache
 def grundform(word: str) -> bool:
     """Whether the word itself stands in a dictionary (HAUS), not only as a form of another (ORDNETE, TONNEN, GROSSE)."""
@@ -70,21 +66,14 @@ def woerter(kurz: int = 4, lang: int = 8) -> list[str]:
     return [w for w in wortschatz() if kurz <= len(w) <= lang]
 
 
-@cache
-def _schweiz() -> dict[str, float]:
-    """How common the words are in Switzerland, from schweiz.tsv (made by schweiz.py)."""
-    lines = (HIER / "schweiz.tsv").read_text(encoding="utf-8").splitlines()[1:]
-    return {wort: float(z) for wort, z, _ in (l.split("\t") for l in lines)}
-
-
 def zipf(word: str) -> float:
-    """How common a word is in Switzerland today (0 = unknown, 3 = rare, 4 = everyday, 7 = 'der')."""
-    return _schweiz().get(word, 0.0) if word in wortschatz() else wordfreq(word)
+    """How common a German word is in writing (0 = unknown, 3 = rare, 4 = everyday, 7 = 'der')."""
+    return wordfreq(word)
 
 
 @cache
 def wordfreq(word: str, lang: str = "de") -> float:
-    """How common a word is in all German-speaking countries, or in another language. SS might be ß."""
+    """How common a word is in German or another language. SS might be ß."""
     from wordfreq import zipf_frequency  # pip install wordfreq
 
     lower = word.lower()
@@ -128,21 +117,24 @@ def _beste_form() -> dict[str, float]:
 
 
 @cache
+def _urteile() -> dict[str, str]:
+    """A (everyday), K (known) or B (bonus word) per word, from urteil.tsv."""
+    return dict(l.split("\t") for l in (HIER / "urteil.tsv").read_text(encoding="utf-8").splitlines()[1:])
+
+
+@cache
 def bekannt(word: str) -> float:
     """How well known a word is, on the scale of `zipf`: from LOESUNG up a solution, below a bonus word.
 
-    A base form is as well known as its most common form, a rarely written form (STAUNEST) one below its base form. Names stay bonus words,
-    and so do forms hardly used alone below 4 and words that look English below 3.5: their frequency comes from elsewhere.
+    urteil.tsv decides which of the two, as a known word may be rarely written (POLARBÄR); how common it is only ranks the
+    words within. A word without a verdict is a form that is hardly ever written, or one of a word few know: a bonus word.
     """
-    own, bases = zipf(word), wortschatz().get(word, [])
+    urteil, own = _urteile().get(word, "B"), zipf(word)
+    if urteil == "B":
+        return round(min(own, BONUS), 1)
     if grundform(word) and not word.endswith("END"):  # who knows BIENEN knows BIENE; SINKENDEN says little about SINKEND
         own = max(own, min(own + 1, _beste_form().get(word, 0)))
-    if own < 2 and bases and not any(map(gesperrt, bases)):
-        own = max(own, min(BONUS, max(map(zipf, bases)) - 1))
-    englisch = own < 3.5 and fremd(word) and max(map(zipf, bases), default=0) < 3.5
-    if word in eher_name() or randform(word) and own < 4 or englisch:
-        own = min(own, BONUS)
-    return round(own, 1)  # as in daten.js
+    return round(max(own, ALLTAG if urteil == "A" else LOESUNG), 1)  # as in daten.js
 
 
 def gaengig(words, min_zipf: float) -> list[str]:
