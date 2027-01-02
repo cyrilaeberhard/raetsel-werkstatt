@@ -142,7 +142,8 @@ for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [6
   const laeufe = zeilen.flatMap((r) => r.map((x) => x ?? " ").join("").split(/ +/)).filter((x) => x.length > 1)
   assert.deepEqual(laeufe.sort(), [...alle].sort(), "jede Buchstabenfolge ist ein Wort der Liste")
   assert.ok(k.grid.flat().filter(Boolean).length >= 0.6 * k.rows * k.cols, "grosse Flächen")
-  assert.ok(alle.filter((x) => x.length === 2).length <= anzahl * 0.1, "nur wenige Wörter mit zwei Buchstaben")
+  assert.ok(alle.filter((x) => x.length === 2).length <= anzahl * 0.05, "nur wenige Wörter mit zwei Buchstaben")
+  assert.ok(alle.filter((x) => x.length === 3).length <= anzahl * 0.3, "nicht zu viele Wörter mit drei Buchstaben")
   if (!thema.length) assert.ok(treppen(k.grid) <= 6, "keine langen schwarzen Diagonalen")
   assert.equal(k.across.concat(k.down).some((e) => e.thema), thema.length > 0)
 }

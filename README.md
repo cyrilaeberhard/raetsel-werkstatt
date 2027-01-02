@@ -10,7 +10,7 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 - `index.html`, `werkstatt.js`: die Seite und die ganze Logik.
 - `kreuz.js`: Kreuzworträtsel. Sucht ein Muster mit grossen Buchstabenflächen und genau der gewünschten Wortzahl, setzt
   Themenwörter (Kategorie oder eigene) und füllt den Rest je nach Schwierigkeit mit geläufigen oder seltenen Wörtern. Lange schwarze Diagonalen werden vermieden.
-  Wörter mit zwei (höchstens jedes zehnte, samt Elementsymbolen) und drei Buchstaben stehen als Listen in der Datei.
+  Wörter mit zwei (höchstens jedes zwanzigste, samt Elementsymbolen) und drei Buchstaben (etwa jedes fünfte) stehen als Listen in der Datei.
 - `sudoku-worker.js`: rechnet bei Sudoku Ultra auf je einem Prozessorkern.
 - `daten.js`: Wörter mit Häufigkeit, erzeugt von `export.py` (nicht von Hand ändern).
 - Sperrliste auf der Seite gilt nur im eigenen Browser. Dauerhaft: in `sperrliste.txt` eintragen, dann

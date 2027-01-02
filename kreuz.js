@@ -29,8 +29,11 @@ export const STUFEN = {
 /** Most words the page offers: with more, most searches find nothing. */
 export const MAX_WOERTER = 150
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
-const ZWEI_ANTEIL = 0.1 // at most this share of two-letter words
-const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
+const ZWEI_ANTEIL = 0.05 // at most this share of two-letter words
+const DREI_ANTEIL = 0.2 // more three-letter words than this share cost points, but are possible
+const GROSS = 30 // above this many words, grids need fewer crossings to fill
+// Grid cells per word, gives blocks like in a newspaper. Small grids need more room for longer words.
+const felderProWort = (anzahl) => (anzahl > GROSS ? 2.8 : 3.2)
 
 /** Words for a theme: your own (separated by commas), or those of the categories that match best. {name, words} */
 export function themaWoerter(kategorien, text) {
@@ -84,18 +87,19 @@ function zusammenhaengend(white, n) {
   return !left.size
 }
 
-/** Simulated annealing: a pattern with exactly `target` words, few two-letter runs, no stairs of black cells and as many 2x2 blocks as possible, or null. */
+/** Simulated annealing: a pattern with exactly `target` words, few runs of two or three letters, no stairs of black cells and as many 2x2 blocks as possible, or null. */
 function muster(n, target, { fest, schwarz }) {
-  const dicht = target > 60 ? 0.25 : 0.5 // a large grid only fills with fewer crossings
+  const dicht = target > 80 ? 0 : target > GROSS ? 0.25 : 0.5 // the larger the grid, the fewer crossings it can fill
   const open = [...Array(n * n).keys()].filter((c) => !fest.has(c) && !schwarz.has(c))
   const white = Array.from({ length: n * n }, (_, c) => (fest.has(c) ? true : schwarz.has(c) ? false : Math.random() < 0.75))
   const rate = () => {
     const single = new Uint8Array(n * n)
-    let bad = 0, words = 0, kurz = 0
+    let bad = 0, words = 0, kurz = 0, drei = 0
     for (const { cells } of laeufe(white, n)) {
       if (cells.length === 1) bad += single[cells[0]]++ ? 1 : 0 // a letter in no word at all
       else words++
       if (cells.length === 2) kurz++
+      if (cells.length === 3) drei++
       if (cells.length > MAX_FUELL - 1 && !cells.every((c) => fest.has(c))) bad += cells.length - MAX_FUELL + 1
     }
     let blocks = 0
@@ -112,7 +116,7 @@ function muster(n, target, { fest, schwarz }) {
         if (schwarzAn(r + 2, c + 2 * d)) treppen++
       }
     }
-    return { bad, cost: bad * 3 - blocks * dicht + treppen * 2 + Math.abs(schief) * 0.3 }
+    return { bad, cost: bad * 3 + Math.max(0, drei - target * DREI_ANTEIL) * 2 - blocks * dicht + treppen * 2 + Math.abs(schief) * 0.3 }
   }
   let now = rate()
   const steps = n * n * 45
@@ -270,7 +274,7 @@ function ausgabe(letters, n, thema) {
  *  seconds to find the best one. `stufe` (leicht, mittel, schwer) picks the filler words, not the theme words.
  *  Returns {grid, nums, across, down, rows, cols}, or null after `seconds`. */
 export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", suche = 6, seconds = anzahl > 100 ? 40 : 20 } = {}) {
-  const n = Math.max(5, Math.round(Math.sqrt(anzahl * FELDER_PRO_WORT)))
+  const n = Math.max(5, Math.round(Math.sqrt(anzahl * felderProWort(anzahl))))
   const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
   const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
   const kurz = stufe === "leicht" ? DREI_LEICHT : DREI
