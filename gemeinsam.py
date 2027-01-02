@@ -94,11 +94,9 @@ def _freiliste() -> frozenset[str]:
 
 
 def gesperrt(word: str) -> bool:
-    """On sperrliste.txt, or clearly more English than German (GIRL, CASH, REVIEW) and not on freiliste.txt (OLIVE)."""
+    """On sperrliste.txt: vulgar, racist, or a name few people know."""
     exact, prefixes = _sperrliste()
-    if word in exact or word.startswith(prefixes):
-        return True
-    return word not in _freiliste() and wordfreq(word, "en") - wordfreq(word) >= 0.8
+    return word in exact or word.startswith(prefixes)
 
 
 def fremd(word: str) -> bool:

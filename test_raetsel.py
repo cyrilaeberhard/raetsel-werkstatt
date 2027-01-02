@@ -31,8 +31,8 @@ for w in ohne["words"]:
         feld[c] = l
 assert not rf.count_placements(feld, "ETUI", nb) and not rf.count_placements(feld, "RUTE", nb)
 assert rf.problem("ZU", ["KURZ"]) is not None
-assert gesperrt("NEGER") and gesperrt("HUREN") and gesperrt("GIRL") and not gesperrt("STERN")
-assert not gesperrt("OLIVE") and gesperrt("HOUSE")
+assert gesperrt("NEGER") and gesperrt("HUREN") and gesperrt("GEFOTZT") and gesperrt("ETTER")
+assert not any(map(gesperrt, "STERN OLIVE EINSTEIN NUTELLA VERGASS IDIOT VOLLIDIOT TOTEN MORD VÖGELN MADE RHODODENDRONS".split()))
 
 # The list itself: real words, loanwords from French, inflected forms; no invented words, names, abbreviations, wrong forms
 for w in "COURAGE TROTTOIR COIFFEUR VELO BILLETT NIVEAU MILIEU STAUNEST RÜGENDEN STRASSE WARZEN ZURECHT LÖSCHUNG GRÖSSTEN NIMM HILF HOF AAS KONVENT ATLAS LOTUS".split():
@@ -51,6 +51,6 @@ assert bekannt("BELL") <= BONUS and bekannt("WALDE") <= BONUS and bekannt("KOMM"
 assert all(map(grundform, "HAUS VELO IMPORT SCHÖN GEHEN".split())) and not any(map(grundform, "TONNEN ORDNETE GROSSE BÜROS WIRST BELL".split()))
 # urteil.tsv decides, not how often a word is written
 assert set(_urteile().values()) == {"A", "K", "B"} and not set(_urteile()) - set(wortschatz())
-assert all(bekannt(w) >= LOESUNG for w in "POLARBÄR MAULTIER HUNDEMÜDE VERROSTEN ZUSAGTE HINTERTÜREN".split())
-assert all(bekannt(w) <= BONUS for w in "BOLLE BELLE VALABEL PRAHM GABBRO MUTETEST REINGINGST".split()) and bekannt("LEBE") >= ALLTAG
+assert all(bekannt(w) >= LOESUNG for w in "MADE SLIP TOTEN POLARBÄR MAULTIER HUNDEMÜDE VERROSTEN ZUSAGTE HINTERTÜREN".split())
+assert all(bekannt(w) <= BONUS for w in "OXYGEN BOLLE BELLE VALABEL PRAHM GABBRO MUTETEST REINGINGST".split()) and bekannt("LEBE") >= ALLTAG
 print("ok")

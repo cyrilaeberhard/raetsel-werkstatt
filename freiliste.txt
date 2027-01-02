@@ -1,4 +1,4 @@
-# Deutsche Wörter, die der Englisch-Filter fälschlich sperren würde. Ein Wort pro Zeile oder mehrere mit Leerschlag.
+# Deutsche Wörter, die wie englische oder wie Namen aussehen. Ein Wort pro Zeile oder mehrere mit Leerschlag.
 # sperrliste.txt geht immer vor. Nach Änderungen: python3 export.py
 LAST REAL STILL MILLION FRONT NATIONAL MODERN HELD EPISODE RATE STUDENT WALL LISTEN LEGAL AGENT FINAL LOSE SENIOR FELL
 BALANCE BASE MINIMUM PROFIT MINE MAXIMUM LIBERAL PROTEIN MENTAL PASSION RUIN GENIUS SOLID TRANSIT POSE TERM VITAL SOLD

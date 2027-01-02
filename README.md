@@ -15,7 +15,8 @@ https://cyrilaeberhard.github.io/raetsel-werkstatt/ (läuft ganz im Browser, ohn
 - Sperrliste auf der Seite gilt nur im eigenen Browser. Dauerhaft: in `sperrliste.txt` eintragen, dann
   `pip install wordfreq && python3 export.py`, committen, pushen.
 - `wortschatz.tsv`: alle geprüften Wörter, siehe «Wortschatz».
-- `freiliste.txt`: deutsche Wörter, die der Englisch-Filter sonst sperrt (OLIVE, VETERAN).
+- `sperrliste.txt`: sexuell Vulgäres, Rassistisches, Gewalt und Terror, kaum bekannte Namen. Mildes (IDIOT, TOTE), Marken und bekannte Namen (EINSTEIN) sind erlaubt.
+- `freiliste.txt`: deutsche Wörter, die wie englische oder wie Namen aussehen (OLIVE, VETERAN), für die Häufigkeit.
 - Lokal ansehen: `python3 -m http.server` im Ordner, dann http://127.0.0.1:8000
 - Selbsttest: `node test.mjs`
 
@@ -97,7 +98,7 @@ Wiktionary, von einer KI geprüft und ergänzt. Neu bauen (etwa eine Minute):
 
 - `auslese.tsv`: das Urteil zu jeder Kategorie (Note, gute und schlechte Wörter). Hier von Hand ändern oder eigene
   Kategorien ergänzen, dann `kategorien.py` laufen lassen. Auf die Seite kommen nur Note 2 und 3.
-  Gesperrte Namen (MONET, ROLEX) erscheinen nur bei «Allgemeinwissen», siehe `NAMEN` in `kategorien.py`.
+  Gesperrte Namen (MOSER) erscheinen nur bei «Allgemeinwissen», siehe `NAMEN` in `kategorien.py`.
 - `ungeprueft.tsv`: neue Kategorien, die nach einem frischen Datenabzug noch kein Urteil haben (nicht im Git).
 - `kategorien.js`: für die Webseite.
 - `woerter-kategorien.tsv`: alle Wörter mit Grundform, Wortart und Kategorien (16 MB, nicht im Git).

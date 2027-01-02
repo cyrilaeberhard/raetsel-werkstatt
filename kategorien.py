@@ -36,9 +36,8 @@ Resultat Ergebnis Vorstellung Körper Material Lebewesen Mensch Person Mann Frau
 NICHT_ZEIGEN = {"Vor «rasse»", "Nach «Rasse»", "Nach «Rassen»", "Vor «rassen»", "Der-Wörter", "Die-Wörter", "Das-Wörter", "Verben", "Adjektive"}
 TABU = re.compile("HOLOCAUST|SHOAH|ENDLÖSUNG|HAKENKREUZ|GASKAMMER|RASSENSCHANDE|FÜHRERBUNKER|HITLER|GESTAPO|KONZENTRATIONSLAGER"
                   "|VERGEWALTIG|KINDERSCHÄNDER|VÖLKERMORD|GENOZID|SELBSTMORD|SUIZID|KASTRATION|INZEST|PÄDOPHIL")
-# On sperrliste.txt, as names are no solutions, but right in a hand-checked knowledge group: MONET is a painter.
-NAMEN = set("""ALFA ANKE CURIE DART EINSTEIN ERIKA FLASH HESSE HORST HUBER IRONMAN JUNO LABELLO MAGGI MEIER MONET MONGOLEI MONGOLISCH MORDOR
-MOSER MOSES NELL NISSAN PEGASUS PENNE PENNY ROLEX RUBENS SIENA TESLA TOTO VESPA WHATSAPP""".split())
+# On sperrliste.txt, but right in a hand-checked knowledge group.
+NAMEN = set("ANKE FLASH MONGOLEI MONGOLISCH MOSER NELL".split())
 VERSTECKT = {
     "ein Tier": "Affe Bär Igel Esel Hase Reh Hund Katze Maus Ratte Kuh Ochse Wal Hai Aal Elch Gans Ente Eule Rabe Specht Meise Wolf Fuchs Dachs Luchs Pferd Ziege Schaf Lamm Kamel Lama Biber Otter Laus Biene Wespe Käfer Spinne Uhu Star Amsel Adler Storch Tiger Löwe Puma Robbe Hecht Forelle Emu Gnu",
     "eine Farbe": "Rot Blau Grün Gelb Braun Grau Rosa Lila Weiss Schwarz Beige Orange Türkis",
