@@ -9,6 +9,12 @@ SEE SKI SOG TAG TAL TAT TAU TEE TOD TON TOR TOT TÜR UFO UHR UHU ULK UNI UNO WEG
 SÜD TYP GAG RUH EGO ABO ECK EMU GNU LID MET MOB SET SOL TOP ENG AHN BOX CUP GAU JET JOD JUX KAP KID KOT KÜR LOG
 MOL ÖSE ÖLE PIK PUB RAP REN SUD TAB WAL WEH WOK ZEN ZÄH ÄON FAX LUV KAT KLO HIT APP MIX ABC BON SPA DEO DIA ION
 ALP OHM PAD GIG FÖN HUF KOI FIX RAU BÖS FAD HUB WAU BUH MÄR`.split(/\s+/)
+// Two letters: everyday words and abbreviations, and the symbols of the chemical elements.
+const ZWEI_WORT = `AB AH AM AN DA DU EH EI ER ES HA IM IN JA JE NA OB OH ÖL SO UM UR WO ZU CD DJ EU IQ KI KO OK PC TV UV WC WM ÖV`.split(/\s+/)
+const ELEMENTE = `HE LI BE NE NA MG AL SI CL AR CA SC TI CR MN FE CO NI CU ZN GA GE AS SE BR KR RB SR ZR NB MO TC RU RH PD AG CD
+IN SN SB TE XE CS BA LA CE PR ND PM SM EU GD TB DY HO ER TM YB LU HF TA RE OS IR PT AU HG TL PB BI PO AT RN FR RA AC TH PA NP
+PU AM CM BK CF ES FM MD NO LR RF DB SG BH HS MT DS RG CN NH FL MC LV TS OG`.split(/\s+/)
+export const ZWEI = [...new Set([...ZWEI_WORT, ...ELEMENTE])]
 // Only for mittel and schwer.
 const DREI_SCHWER = `YAK YEN ORK HAG LEU KAR BÖE ERG FES FEZ OLM KEA RHO PSI PHI ETA ÖRE CIS FIS GIS LUX YIN JUS KOR SAX AVE ADE ALE
 JÄH LAX VIF ARA AIS DIS ASI AUA`.split(/\s+/)
@@ -23,12 +29,13 @@ export const STUFEN = {
 /** Most words the page offers: with more, most searches find nothing. */
 export const MAX_WOERTER = 150
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
+const ZWEI_ANTEIL = 0.1 // at most this share of two-letter words
 const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
 
 /** Words for a theme: your own (separated by commas), or those of the categories that match best. {name, words} */
 export function themaWoerter(kategorien, text) {
-  const passend = (words) => [...new Set(words.map(upper))].filter((x) => x.length >= 3 && isWord(x) && !gesperrt(x))
-  if (text.includes(",")) return { name: "eigene Wörter", words: passend(text.split(",")) }
+  const passend = (words, ab = 3) => [...new Set(words.map(upper))].filter((x) => x.length >= ab && isWord(x) && !gesperrt(x))
+  if (text.includes(",")) return { name: "eigene Wörter", words: passend(text.split(","), 2) }
   const query = upper(text)
   const wissen = kategorien.filter((k) => ["Oberbegriff", "Allgemeinwissen", "Fachgebiet", "Um die Ecke"].includes(k.art))
   const hits = kategorienSuchen(wissen, query)
@@ -77,24 +84,35 @@ function zusammenhaengend(white, n) {
   return !left.size
 }
 
-/** Simulated annealing: a pattern with exactly `target` words, no two-letter runs and as many 2x2 blocks as possible, or null. */
+/** Simulated annealing: a pattern with exactly `target` words, few two-letter runs, no stairs of black cells and as many 2x2 blocks as possible, or null. */
 function muster(n, target, { fest, schwarz }) {
   const dicht = target > 60 ? 0.25 : 0.5 // a large grid only fills with fewer crossings
   const open = [...Array(n * n).keys()].filter((c) => !fest.has(c) && !schwarz.has(c))
   const white = Array.from({ length: n * n }, (_, c) => (fest.has(c) ? true : schwarz.has(c) ? false : Math.random() < 0.75))
   const rate = () => {
     const single = new Uint8Array(n * n)
-    let bad = 0, words = 0
+    let bad = 0, words = 0, kurz = 0
     for (const { cells } of laeufe(white, n)) {
       if (cells.length === 1) bad += single[cells[0]]++ ? 1 : 0 // a letter in no word at all
       else words++
-      if (cells.length === 2) bad++
+      if (cells.length === 2) kurz++
       if (cells.length > MAX_FUELL - 1 && !cells.every((c) => fest.has(c))) bad += cells.length - MAX_FUELL + 1
     }
     let blocks = 0
     for (let c = 0; c < n * (n - 1); c++) if ((c + 1) % n && white[c] && white[c + 1] && white[c + n] && white[c + n + 1]) blocks++
-    bad += Math.abs(words - target)
-    return { bad, cost: bad * 3 - blocks * dicht }
+    bad += Math.abs(words - target) + Math.max(0, kurz - target * ZWEI_ANTEIL)
+    // Black cells corner to corner form stairs: without a penalty they run diagonally through the whole grid.
+    let treppen = 0, schief = 0
+    const schwarzAn = (r, c) => r >= 0 && c >= 0 && r < n && c < n && !white[r * n + c]
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (white[r * n + c]) continue
+      for (const d of [1, -1]) {
+        if (!schwarzAn(r + 1, c + d)) continue
+        schief += d
+        if (schwarzAn(r + 2, c + 2 * d)) treppen++
+      }
+    }
+    return { bad, cost: bad * 3 - blocks * dicht + treppen * 2 + Math.abs(schief) * 0.3 }
   }
   let now = rate()
   const steps = n * n * 45
@@ -256,7 +274,7 @@ export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", s
   const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
   const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
   const kurz = stufe === "leicht" ? DREI_LEICHT : DREI
-  const grund = [...kurz, ...LANGE.filter((e) => e.w.length <= MAX_FUELL && STUFEN[stufe](e)).map((e) => e.w)].filter((x) => !gesperrt(x))
+  const grund = [...ZWEI, ...kurz, ...LANGE.filter((e) => e.w.length <= MAX_FUELL && STUFEN[stufe](e)).map((e) => e.w)].filter((x) => !gesperrt(x))
   const index = verzeichnis([...new Set([...grund, ...thema])])
   const fuellZeit = Math.max(150, anzahl * 1.7) // ms per filling
   const start = Date.now()

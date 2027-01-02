@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import * as w from "./werkstatt.js"
 import { HINWEISE } from "./hinweise.js"
 import { readFileSync } from "node:fs"
-import { DREI, STUFEN, kreuzwort, themaWoerter } from "./kreuz.js"
+import { DREI, STUFEN, ZWEI, kreuzwort, themaWoerter } from "./kreuz.js"
 
 const wortschatz = new Set(readFileSync(new URL("wortschatz.tsv", import.meta.url), "utf8").split("\n").slice(1).map((l) => l.split("\t")[0]))
 assert.deepEqual([...DREI, ...w.LANGE.map((e) => e.w), ...w.wortVorschlaege(9999)].filter((x) => !wortschatz.has(x)), [], "nur geprüfte Wörter")
@@ -122,11 +122,17 @@ assert.ok(auto.nicht.every((x) => !w.countPlacements(autoFeld, x)), "übrige The
 const vogel = themaWoerter(liste, "Vogel")
 assert.ok(vogel.words.includes("AMSEL"))
 assert.deepEqual(themaWoerter([], "Kerze, Tanne, x1").words, ["KERZE", "TANNE"])
+assert.deepEqual(themaWoerter([], "Au, Fe, Gold").words, ["AU", "FE", "GOLD"])
 assert.throws(() => themaWoerter(liste, "Qwxyz"))
+assert.ok(ZWEI.every((x) => x.length === 2 && w.isWord(x)) && ["HE", "AU", "OG", "JA"].every((x) => ZWEI.includes(x)))
+/** How often three black cells lie corner to corner in a row. */
+const treppen = (grid) => grid.flatMap((row, r) => row.flatMap((_, c) => [1, -1].filter((d) => [0, 1, 2].every((i) => grid[r + i]?.[c + d * i] === null)))).length
 const eintrag = new Map(w.LANGE.map((e) => [e.w, e]))
-for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [100, [], "mittel"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
+for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [100, [], "mittel"], [150, [], "mittel"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
   const k = kreuzwort(anzahl, thema, { stufe, suche: 2 })
-  for (const e of [...k.across, ...k.down].filter((x) => !x.thema && x.word.length > 3)) {
+  for (const e of [...k.across, ...k.down].filter((x) => !x.thema)) {
+    if (e.word.length === 2) assert.ok(ZWEI.includes(e.word), e.word)
+    if (e.word.length <= 3) continue
     assert.ok(STUFEN[stufe](eintrag.get(e.word)), `${e.word} passt nicht zu ${stufe}`)
   }
   const alle = [...k.across, ...k.down].map((e) => e.word)
@@ -136,6 +142,8 @@ for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [6
   const laeufe = zeilen.flatMap((r) => r.map((x) => x ?? " ").join("").split(/ +/)).filter((x) => x.length > 1)
   assert.deepEqual(laeufe.sort(), [...alle].sort(), "jede Buchstabenfolge ist ein Wort der Liste")
   assert.ok(k.grid.flat().filter(Boolean).length >= 0.6 * k.rows * k.cols, "grosse Flächen")
+  assert.ok(alle.filter((x) => x.length === 2).length <= anzahl * 0.1, "nur wenige Wörter mit zwei Buchstaben")
+  if (!thema.length) assert.ok(treppen(k.grid) <= 6, "keine langen schwarzen Diagonalen")
   assert.equal(k.across.concat(k.down).some((e) => e.thema), thema.length > 0)
 }
 
