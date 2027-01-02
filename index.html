@@ -109,9 +109,9 @@
 </section>
 
 <section id="kreuz">
-  <p class="hint">Kreuzworträtsel mit grossen Buchstabenflächen: jede Zeile und jede Spalte ist ein Wort. Du wählst die Anzahl Wörter und, wenn du willst, ein Thema («Vogel») oder eigene Themenwörter mit Komma getrennt. Es kommen so viele Themenwörter hinein, wie passen (rot), der Rest sind Füllwörter. Die Schwierigkeit bestimmt, wie geläufig diese sind; Themenwörter und Wörter mit drei Buchstaben sind davon ausgenommen. Die Hinweise schreibst du selbst.</p>
+  <p class="hint">Kreuzworträtsel mit grossen Buchstabenflächen: jede Zeile und jede Spalte ist ein Wort. Du wählst die Anzahl Wörter (10 bis 150) und, wenn du willst, ein Thema («Vogel») oder eigene Themenwörter mit Komma getrennt. Es kommen so viele Themenwörter hinein, wie passen (rot), der Rest sind Füllwörter. Die Schwierigkeit bestimmt, wie geläufig diese sind; Themenwörter und Wörter mit drei Buchstaben sind davon ausgenommen. Die Hinweise schreibst du selbst.</p>
   <div class="row">
-    <label>Wörter <input id="kreuz-anzahl" type="number" value="40" min="10" max="60" style="width:80px"></label>
+    <label>Wörter <input id="kreuz-anzahl" type="number" value="40" min="10" max="150" style="width:80px"></label>
     <label>Schwierigkeit <select id="kreuz-stufe"><option value="leicht">Leicht</option><option value="mittel" selected>Mittel</option><option value="schwer">Schwer</option></select></label>
     <label style="flex:1">Thema (leer = keines) <input id="kreuz-thema" class="normal" placeholder="Vogel  oder  Kerze, Tanne, Engel, Stern"></label>
     <button class="go" id="kreuz-go" onclick="kreuzHolen()">Neues Kreuzworträtsel</button>
@@ -364,10 +364,10 @@ function sudokuCard(data) {
 
 let kreuzDaten = null
 async function kreuzHolen() {
-  $("kreuz-out").innerHTML = '<p class="stats">Sucht, mit Thema etwa 6 Sekunden …</p>'
+  $("kreuz-out").innerHTML = '<p class="stats">Sucht, mit Thema etwa 6 Sekunden, bei über 100 Wörtern auch länger …</p>'
   $("kreuz-go").disabled = true
   const data = await run("kreuz", async () => {
-    const anzahl = Math.min(60, Math.max(10, Math.round(Number($("kreuz-anzahl").value)) || 40))
+    const anzahl = Math.min(kreuz.MAX_WOERTER, Math.max(10, Math.round(Number($("kreuz-anzahl").value)) || 40))
     const text = $("kreuz-thema").value.trim()
     const thema = text ? kreuz.themaWoerter(await kategorienLaden(), text) : { name: "", words: [] }
     const result = kreuz.kreuzwort(anzahl, thema.words, { stufe: $("kreuz-stufe").value })
@@ -392,7 +392,7 @@ function kreuzCard(data) {
     `<div style="margin-bottom:4px"><b>${e.num}.</b> <span class="${e.thema ? "thema" : ""}">${esc(e.word)}</span> <input class="normal kreuz-hint" placeholder="Hinweis" style="width:200px"></div>`).join("")}</div>`
   return `<div class="card"><h3>${across.length + down.length} Wörter, ${rows} × ${cols}</h3>
     ${thema ? `<p class="stats">Thema: ${esc(thema)} · ${treffer} Themenwörter</p>` : ""}
-    <div class="kreuz" style="grid-template-columns:repeat(${cols},32px)">${zellen.join("")}</div>
+    <div style="overflow-x:auto"><div class="kreuz" style="grid-template-columns:repeat(${cols},32px)">${zellen.join("")}</div></div>
     <div class="split" style="margin-top:16px">${liste("Waagerecht", across)}${liste("Senkrecht", down)}</div>
     <button class="small" style="margin-top:12px" onclick="kreuzKopieren(this)">Kopieren</button></div>`
 }

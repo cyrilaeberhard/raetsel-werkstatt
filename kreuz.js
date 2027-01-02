@@ -20,6 +20,8 @@ export const STUFEN = {
   mittel: (e) => e.g && e.z >= 2.8 && (e.z < 3.5 || e.w.length === 4),
   schwer: (e) => e.g && e.z >= 2.7 && (e.z < 2.8 || (e.z < 3.5 && e.w.length <= 5) || (e.z < 4 && e.w.length === 4)),
 }
+/** Most words the page offers: with more, most searches find nothing. */
+export const MAX_WOERTER = 150
 const MAX_FUELL = 8 // longest filler word; theme words may span the grid
 const FELDER_PRO_WORT = 2.8 // grid cells per word, gives blocks like in a newspaper
 
@@ -77,6 +79,7 @@ function zusammenhaengend(white, n) {
 
 /** Simulated annealing: a pattern with exactly `target` words, no two-letter runs and as many 2x2 blocks as possible, or null. */
 function muster(n, target, { fest, schwarz }) {
+  const dicht = target > 60 ? 0.25 : 0.5 // a large grid only fills with fewer crossings
   const open = [...Array(n * n).keys()].filter((c) => !fest.has(c) && !schwarz.has(c))
   const white = Array.from({ length: n * n }, (_, c) => (fest.has(c) ? true : schwarz.has(c) ? false : Math.random() < 0.75))
   const rate = () => {
@@ -91,7 +94,7 @@ function muster(n, target, { fest, schwarz }) {
     let blocks = 0
     for (let c = 0; c < n * (n - 1); c++) if ((c + 1) % n && white[c] && white[c + 1] && white[c + n] && white[c + n + 1]) blocks++
     bad += Math.abs(words - target)
-    return { bad, cost: bad * 3 - blocks * 0.5 }
+    return { bad, cost: bad * 3 - blocks * dicht }
   }
   let now = rate()
   const steps = n * n * 45
@@ -124,8 +127,9 @@ function verzeichnis(words) {
   return index
 }
 
-/** Fills the pattern with words, none twice, starting with up to `most` theme words. Returns the letter of each cell, or null. */
-function fuellen(white, n, fest, index, thema, most, deadline) {
+/** Fills the pattern with words, none twice, starting with up to `most` theme words. Returns the letter of each cell, or null.
+ *  `streit` counts the dead ends per slot, also over several calls: slots that often fail are filled first. */
+function fuellen(white, n, fest, index, thema, most, deadline, streit) {
   const slots = laeufe(white, n).filter((r) => r.cells.length > 1)
   if (slots.some((s) => !index.has(s.cells.length))) return null
   const data = slots.map((s) => index.get(s.cells.length))
@@ -148,7 +152,10 @@ function fuellen(white, n, fest, index, thema, most, deadline) {
           const mask = masks[p][l]
           for (let i = 0; i < dom.length; i++) if (dom[i] & mask[i]) { after |= 1 << l; break }
         }
-        if (!after) return false
+        if (!after) {
+          streit.set(k, (streit.get(k) ?? 1) + 1)
+          return false
+        }
         if (after === before) continue
         state.letters[cell] = after
         for (const [other, q] of cross[cell]) {
@@ -188,7 +195,7 @@ function fuellen(white, n, fest, index, thema, most, deadline) {
   const search = (state, todo) => {
     if (!todo.length) return state.letters
     if (Date.now() > deadline) return null
-    const sizes = new Map(todo.map((k) => [k, count(state.doms[k])]))
+    const sizes = new Map(todo.map((k) => [k, count(state.doms[k]) / (streit.get(k) ?? 1)]))
     const slot = todo.reduce((a, b) => (sizes.get(b) < sizes.get(a) ? b : a))
     const words = shuffle(wordsOf(state.doms[slot], data[slot].list))
     const tries = [...words.filter((x) => thema.has(x.word)), ...words.filter((x) => !thema.has(x.word))].slice(0, 40)
@@ -244,22 +251,24 @@ function ausgabe(letters, n, thema) {
 /** Crossword with exactly `anzahl` words, as many as possible from `themenwoerter`: with a theme it uses `suche`
  *  seconds to find the best one. `stufe` (leicht, mittel, schwer) picks the filler words, not the theme words.
  *  Returns {grid, nums, across, down, rows, cols}, or null after `seconds`. */
-export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", suche = 6, seconds = 20 } = {}) {
+export function kreuzwort(anzahl = 40, themenwoerter = [], { stufe = "mittel", suche = 6, seconds = anzahl > 100 ? 40 : 20 } = {}) {
   const n = Math.max(5, Math.round(Math.sqrt(anzahl * FELDER_PRO_WORT)))
   const thema = new Set(themenwoerter.filter((x) => x.length <= n && !gesperrt(x)))
   const lange = [...thema].filter((x) => x.length >= MAX_FUELL)
   const kurz = stufe === "leicht" ? DREI_LEICHT : DREI
   const grund = [...kurz, ...LANGE.filter((e) => e.w.length <= MAX_FUELL && STUFEN[stufe](e)).map((e) => e.w)].filter((x) => !gesperrt(x))
   const index = verzeichnis([...new Set([...grund, ...thema])])
+  const fuellZeit = Math.max(150, anzahl * 1.7) // ms per filling
   const start = Date.now()
   let best = null, most = -1
   while (Date.now() < start + (best ? suche : seconds) * 1000) {
     const { fest, schwarz } = lange.length && Math.random() < 0.5 ? legen(shuffle(lange)[0], n) : { fest: new Map(), schwarz: new Set() }
     const white = muster(n, anzahl, { fest, schwarz })
     // Several fillings per pattern: a pattern costs more than a try. A filling works quickly or hardly ever.
-    for (let t = 0; white && t < (thema.size ? 12 : 3); t++) {
+    const streit = new Map()
+    for (let t = 0; white && t < (thema.size ? 12 : 6); t++) {
       const ziel = thema.size ? Math.max(1, most + 1 + (t % 3)) : 0
-      const letters = fuellen(white, n, fest, index, thema, ziel, Date.now() + (thema.size ? 150 : 100))
+      const letters = fuellen(white, n, fest, index, thema, ziel, Date.now() + fuellZeit, streit)
       if (!letters) continue
       const found = ausgabe(letters, n, thema)
       if (!thema.size) return found

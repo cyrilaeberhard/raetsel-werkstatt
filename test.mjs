@@ -124,7 +124,7 @@ assert.ok(vogel.words.includes("AMSEL"))
 assert.deepEqual(themaWoerter([], "Kerze, Tanne, x1").words, ["KERZE", "TANNE"])
 assert.throws(() => themaWoerter(liste, "Qwxyz"))
 const eintrag = new Map(w.LANGE.map((e) => [e.w, e]))
-for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
+for (const [anzahl, thema, stufe] of [[10, [], "mittel"], [45, [], "leicht"], [60, [], "schwer"], [100, [], "mittel"], [30, vogel.words, "leicht"], [30, vogel.words, "schwer"]]) {
   const k = kreuzwort(anzahl, thema, { stufe, suche: 2 })
   for (const e of [...k.across, ...k.down].filter((x) => !x.thema && x.word.length > 3)) {
     assert.ok(STUFEN[stufe](eintrag.get(e.word)), `${e.word} passt nicht zu ${stufe}`)
